@@ -393,6 +393,23 @@
             accent-color: #4f46e5;
         }
 
+        /* 应用卡片父级勾选框 */
+        .clean-parent-check {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 44px;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+        .clean-parent-check input[type="checkbox"] {
+            width: 15px;
+            height: 15px;
+            cursor: pointer;
+            accent-color: #4f46e5;
+        }
+
         /* 批量清理进度弹窗 */
         .qc-panel {
             padding: 8px 4px 0;
@@ -1360,6 +1377,7 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         $('#emptyBox').hide();
 
         var html = '';
+        var canCleanHead = typeof window.hasPermission === 'function' && window.hasPermission('cmspro.cleaner.clean');
         filteredGroups.forEach(function(group, gIdx){
             // 计算风险等级
             var riskLevel = 'low';
@@ -1379,8 +1397,13 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             var risk = riskLabels[riskLevel];
 
             html += '<div class="app-card' + (gIdx === 0 ? ' open' : '') + '">';
-            html += '<div class="app-card-header" onclick="toggleAppCard(this)">';
+            html += '<div class="app-card-header" onclick="toggleAppCard(this,event)">';
             html += '<div class="app-info">';
+            if(canCleanHead){
+                html += '<label class="clean-parent-check" title="选择/取消该应用下所有可清理项">';
+                html += '<input type="checkbox" class="clean-parent-cb">';
+                html += '</label>';
+            }
             html += '<div class="app-icon">' + renderAppIcon(group.app_icon, group.app_icon_url) + '</div>';
             html += '<div class="app-meta">';
             html += '<h3>' + group.app_name;
@@ -1403,10 +1426,13 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             html += '</div></div>';
         });
         wrap.html(html);
+        refreshParentStates(wrap);
     }
 
     // 全局暴露给 onclick 使用
-    window.toggleAppCard = function(el){
+    window.toggleAppCard = function(el, e){
+        // 点击父级勾选框时不折叠卡片
+        if(e && $(e.target).closest('.clean-parent-cb').length){ return; }
         $(el).closest('.app-card').toggleClass('open');
     };
 
@@ -1440,8 +1466,8 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             ops += '<button class="btn-clean clean-btn" data-dir="' + item.dir + '" data-protected="' + (item.protected ? 1 : 0) + '" ' + (item.protected ? 'disabled' : '') + '><i class="fa fa-trash"></i> 清理</button>';
         }
 
-        // 是否可勾选清理：存在、非受保护、且非未声明目录
-        var canSelect = !!item.exists && !item.protected && group.app_status !== 'unmanaged';
+        // 是否可勾选清理：存在且非受保护（含未声明目录，便于选择清理）
+        var canSelect = !!item.exists && !item.protected;
         if(canSelect && item.dir){ selectedItemMap[item.dir] = item; }
 
         var html = '';
@@ -1851,12 +1877,51 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         $btn.find('.count').text(n);
         if(n > 0){ $btn.show(); } else { $btn.hide(); }
     }
+    // 刷新单个卡片父级勾选框的选中/半选/禁用状态
+    function refreshParentState($card){
+        var $parent = $card.find('.clean-parent-cb');
+        if(!$parent.length){
+            return;
+        }
+        var $cbs = $card.find('.clean-select-cb').not(':disabled');
+        var total = $cbs.length;
+        var checked = $cbs.filter(function(){ return this.checked; }).length;
+        if(!total){
+            $parent.prop('disabled', true).prop('checked', false).prop('indeterminate', false);
+            return;
+        }
+        $parent.prop('disabled', false).prop('indeterminate', false);
+        if(checked === 0){ $parent.prop('checked', false); }
+        else if(checked === total){ $parent.prop('checked', true); }
+        else { $parent.prop('checked', false).prop('indeterminate', true); }
+    }
+    // 刷新范围内所有卡片父级勾选框状态
+    function refreshParentStates($scope){
+        (($scope && $scope.length ? $scope : $('#groupWrap'))).find('.app-card').each(function(){
+            refreshParentState($(this));
+        });
+    }
     // 勾选/取消勾选清理项（事件委托，应对过滤/重扫后的重渲染）
     $(document).on('change', '.clean-select-cb', function(){
         if(this.disabled){ this.checked = false; return; }
         var dir = $(this).data('dir');
         if(this.checked){ selectedCleanItems[dir] = true; }
         else { delete selectedCleanItems[dir]; }
+        updateCleanSelectedBtn();
+        refreshParentState($(this).closest('.app-card'));
+    });
+    // 父级选中框：联动其下所有可清理子项（点击不折叠卡片由 toggleAppCard 判断处理）
+    $(document).on('change', '.clean-parent-cb', function(){
+        var $card = $(this).closest('.app-card');
+        var check = this.checked;
+        this.indeterminate = false;
+        $card.find('.clean-select-cb').not(':disabled').each(function(){
+            this.checked = check;
+            var dir = $(this).data('dir');
+            if(check){ selectedCleanItems[dir] = true; }
+            else { delete selectedCleanItems[dir]; }
+        });
+        refreshParentState($card);
         updateCleanSelectedBtn();
     });
     $('#cleanSelectedBtn').on('click', function(){
