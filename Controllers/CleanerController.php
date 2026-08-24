@@ -4,6 +4,7 @@ namespace App\Apps\CmsproCleaner\Controllers;
 
 use App\Apps\CmsproCleaner\Services\CleanerService;
 use App\Http\Controllers\Controller;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 
 class CleanerController extends Controller
@@ -18,8 +19,10 @@ class CleanerController extends Controller
     /**
      * 清理助手首页
      */
-    public function index()
+    public function index(Request $request)
     {
+        $this->authorizePermission($request, 'cmspro.cleaner.manage');
+
         return view('cmspro.cleaner::Admin.index');
     }
 
@@ -28,6 +31,8 @@ class CleanerController extends Controller
      */
     public function apiScan(Request $request)
     {
+        $this->authorizePermission($request, 'cmspro.cleaner.manage');
+
         $groups = $this->service->scanAll();
 
         // 计算汇总
@@ -65,6 +70,8 @@ class CleanerController extends Controller
      */
     public function apiPreview(Request $request)
     {
+        $this->authorizePermission($request, 'cmspro.cleaner.clean');
+
         $request->validate([
             'dir' => 'required|string',
         ]);
@@ -119,6 +126,8 @@ class CleanerController extends Controller
      */
     public function apiClean(Request $request)
     {
+        $this->authorizePermission($request, 'cmspro.cleaner.clean');
+
         $request->validate([
             'paths' => 'required|array',
             'dir' => 'required|string',
@@ -142,6 +151,17 @@ class CleanerController extends Controller
             'message' => "清理完成：成功 {$result['deleted']} 项，释放 " . $this->service->humanSize($result['freed']) . (empty($result['failures']) ? '' : '，失败 ' . count($result['failures']) . ' 项'),
             'data' => $result,
         ]);
+    }
+
+    /**
+     * 校验当前后台用户是否具备指定权限，无权限则抛出 403（无访问权限）
+     */
+    protected function authorizePermission(Request $request, string $permission): void
+    {
+        $user = $request->user('admin');
+        if (! $user || ! $user->hasPermission($permission)) {
+            throw new AuthorizationException('无访问权限');
+        }
     }
 
     /**

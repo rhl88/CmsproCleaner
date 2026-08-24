@@ -83,6 +83,7 @@ class CleanerService
 
             $appId = $manifest['id'] ?? basename($dir);
             $appName = (string) ($manifest['name'] ?? basename($dir));
+            $appIcon = (string) ($manifest['icon'] ?? 'fa fa-cube');
             $appStatus = $this->resolveAppStatus($installedApps, $appId);
 
             $items = [];
@@ -105,6 +106,8 @@ class CleanerService
                     'app_name' => $appName,
                     'app_dir' => basename($dir),
                     'app_id' => $appId,
+                    'app_icon' => $appIcon,
+                    'app_icon_url' => $appId ? url('/api/app/' . $appId . '/icon') : '',
                     'app_status' => $appStatus['code'],
                     'app_status_label' => $appStatus['label'],
                     'app_status_badge' => $appStatus['badge'],
@@ -120,6 +123,8 @@ class CleanerService
                 'app_name' => '系统级清理',
                 'app_dir' => 'system',
                 'app_id' => '',
+                'app_icon' => 'fa fa-cogs',
+                'app_icon_url' => '',
                 'app_status' => 'system',
                 'app_status_label' => '系统级',
                 'app_status_badge' => 'primary',
@@ -134,6 +139,8 @@ class CleanerService
                 'app_name' => 'storage 未声明目录',
                 'app_dir' => 'storage',
                 'app_id' => '',
+                'app_icon' => 'fa fa-folder-open',
+                'app_icon_url' => '',
                 'app_status' => 'unmanaged',
                 'app_status_label' => '未声明',
                 'app_status_badge' => 'warning',
@@ -857,7 +864,81 @@ class CleanerService
         if (rtrim($path, DIRECTORY_SEPARATOR) === rtrim(public_path(), DIRECTORY_SEPARATOR)) {
             return false;
         }
+        // 禁止删除操作系统关键目录（应用自有区域豁免，避免项目部署在 /var 等父目录时被误拦截）
+        if ($this->isOsCriticalPath($path)) {
+            return false;
+        }
         return true;
+    }
+
+    /**
+     * 判断路径是否落在操作系统关键目录内（非应用自有区域时）
+     */
+    protected function isOsCriticalPath(string $path): bool
+    {
+        $normalized = $this->normalizePointer($path);
+
+        // 应用自有区域（项目根/storage/public）豁免
+        foreach ([base_path(), $this->storagePath, public_path()] as $ownRoot) {
+            $own = $this->normalizePointer($ownRoot);
+            if ($normalized === $own || str_starts_with($normalized, $own . '/')) {
+                return false;
+            }
+        }
+
+        foreach ($this->osCriticalDirs() as $critical) {
+            $base = $this->normalizePointer($critical);
+            if ($normalized === $base || str_starts_with($normalized, $base . '/')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * 操作系统关键目录黑名单（Windows / Unix）
+     *
+     * @return array<int, string>
+     */
+    protected function osCriticalDirs(): array
+    {
+        if (DIRECTORY_SEPARATOR === '\\') {
+            return [
+                'C:\\Windows',
+                'C:\\Windows\\System32',
+                'C:\\Windows\\SysWOW64',
+                'C:\\Program Files',
+                'C:\\Program Files (x86)',
+                'C:\\ProgramData',
+                'C:\\System Volume Information',
+            ];
+        }
+
+        return [
+            '/etc',
+            '/usr',
+            '/bin',
+            '/sbin',
+            '/boot',
+            '/dev',
+            '/proc',
+            '/sys',
+            '/lib',
+            '/lib64',
+            '/root',
+            '/var',
+        ];
+    }
+
+    /**
+     * 归一化路径用于黑名单比对：统一分隔符、转小写、去末尾分隔符
+     */
+    protected function normalizePointer(string $path): string
+    {
+        $path = str_replace('\\', '/', $path);
+        $path = strtolower(rtrim($path, '/'));
+        return $path;
     }
 
     /**
