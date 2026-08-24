@@ -410,8 +410,8 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             bodyHtml += '<div style="margin:6px 0 10px;font-size:12px;color:#94a3b8;"><button class="layui-btn layui-btn-xs" id="expandAllBtn" type="button"><i class="fa fa-plus-square-o"></i> 全部展开</button> <button class="layui-btn layui-btn-primary layui-btn-xs" id="collapseAllBtn" type="button"><i class="fa fa-minus-square-o"></i> 全部折叠</button><span style="margin-left:8px;">点击节点名称展开/折叠子目录</span></div>';
             bodyHtml += renderFileTree(buildFileTree(candidates));
         }
-        bodyHtml += '<div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;">';
-        bodyHtml += '<label style="font-size:13px;color:#475569;cursor:pointer;"><input type="checkbox" id="selectAllCb"> 全选可清理项</label>';
+        bodyHtml += '<div style="position:sticky;bottom:0;background:#fff;padding:12px 0 8px;border-top:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;z-index:1;">';
+        bodyHtml += '<label style="font-size:13px;color:#475569;cursor:pointer;flex:1;padding-right:8px;"><input type="checkbox" id="selectAllCb"> 全选可清理项</label>';
         bodyHtml += '<button class="layui-btn layui-btn-danger" id="execCleanBtn" style="margin:0;" ' + (data.summary.cleanable > 0 ? '' : 'disabled') + '><i class="fa fa-trash"></i> 执行清理</button>';
         bodyHtml += '</div>';
         bodyHtml += '</div>';
