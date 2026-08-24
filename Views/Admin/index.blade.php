@@ -136,6 +136,23 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         $('#statSize').text(s.total_size_human || '0 B');
     }
 
+    function formatBytes(b){
+        if(!b || b <= 0) return '0 MB';
+        var g = 1024*1024*1024, m = 1024*1024;
+        if(b >= g) return (b/g).toFixed(2) + ' GB';
+        if(b >= m) return (b/m).toFixed(1) + ' MB';
+        return (b/1024).toFixed(0) + ' KB';
+    }
+
+    function summarizeItems(items){
+        var files = 0, size = 0;
+        (items || []).forEach(function(it){
+            files += (it.file_count || 0);
+            size += (it.size || 0);
+        });
+        return files + ' 个文件 · 共 ' + formatBytes(size);
+    }
+
     function renderGroups(groups){
         var wrap = $('#groupWrap');
         wrap.empty();
@@ -155,7 +172,7 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             html += group.app_name;
             html += ' <span class="status-tag ' + (group.app_status_badge || '') + '" title="' + (group.app_status_label || '') + '">' + (group.app_status_label || group.app_status || '') + '</span>';
             html += ' <span style="font-size:12px;color:#999;">(' + group.app_id + ')' + (group.app_dir ? ' · ' + group.app_dir : '') + '</span>';
-            html += '<span class="strategy-map-label" style="margin-left:10px;">' + group.items.length + ' 项</span>';
+            html += '<span class="strategy-map-label" style="margin-left:10px;">' + group.items.length + ' 项 · ' + summarizeItems(group.items) + '</span>';
             html += '</h2>';
             html += '<div class="layui-colla-content">';
 
