@@ -27,7 +27,7 @@
         .cleaner-tag.danger{color:#dc2626;border-color:#fecaca;background:#fef2f2;}
         .cleaner-tag.ok{color:#16a34a;border-color:#bbf7d0;background:#f0fdf4;}
         .cleaner-tag.warn{color:#d97706;border-color:#fde68a;background:#fffbeb;}
-.status-tag{position:relative;top:-1px;display:inline-block;padding:1px 8px;font-size:12px;border-radius:10px;color:#fff;vertical-align:middle;}
+.status-tag{position:relative;top:-2px;display:inline-block;padding:0 6px;font-size:11px;line-height:16px;border-radius:8px;color:#fff;font-weight:normal;vertical-align:middle;}
 .status-tag.success{background:#16a34a;}
 .status-tag.warning{background:#d97706;}
 .status-tag.danger{background:#dc2626;}
@@ -190,9 +190,12 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         // 操作按钮：查看文件(存在时)、清理(非受保护)
         var ops = '';
         if(item.exists){
-            ops += '<button class="layui-btn layui-btn-sm preview-btn" data-app="' + group.app_name + '" data-key="' + item.key + '" data-name="' + item.name + '" data-dir="' + item.dir + '" data-type="' + item.type + '" data-strategy="' + strategy + '" data-keep="' + item.keep + '" data-ttl="' + item.ttl_days + '" data-pattern="' + encodeURIComponent(JSON.stringify(item.pattern || [])) + '" data-protected="' + (item.protected ? 1 : 0) + '"><i class="fa fa-list"></i> 查看文件</button>';
+            ops += '<button class="layui-btn layui-btn-sm preview-btn" data-app="' + group.app_name + '" data-key="' + item.key + '" data-name="' + item.name + '" data-dir="' + item.dir + '" data-path="' + encodeURIComponent(item.path || '') + '" data-type="' + item.type + '" data-strategy="' + strategy + '" data-keep="' + item.keep + '" data-ttl="' + item.ttl_days + '" data-pattern="' + encodeURIComponent(JSON.stringify(item.pattern || [])) + '" data-protected="' + (item.protected ? 1 : 0) + '"><i class="fa fa-list"></i> 查看文件</button>';
         }
-        ops += '<button class="layui-btn layui-btn-danger layui-btn-sm clean-btn" data-dir="' + item.dir + '" data-protected="' + (item.protected ? 1 : 0) + '" ' + (item.protected ? 'disabled' : '') + '><i class="fa fa-trash"></i> 清理</button>';
+        // 未声明孤儿目录仅允许查看后勾选删除，不提供整目录清理
+        if(group.app_status !== 'unmanaged'){
+            ops += '<button class="layui-btn layui-btn-danger layui-btn-sm clean-btn" data-dir="' + item.dir + '" data-protected="' + (item.protected ? 1 : 0) + '" ' + (item.protected ? 'disabled' : '') + '><i class="fa fa-trash"></i> 清理</button>';
+        }
 
         var html = '';
         html += '<div class="rf-item">';
@@ -266,6 +269,8 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             pattern: JSON.parse(decodeURIComponent($this.data('pattern')) || '[]'),
             protected: $this.data('protected')
         };
+        var absPath = $this.data('path') || '';
+        if(absPath){ rf.path = decodeURIComponent(absPath); }
         var load = layer.load(1, {shade: [0.3, '#000']});
         $.post(apiBase + '/preview', rf, function(res){
             layer.close(load);

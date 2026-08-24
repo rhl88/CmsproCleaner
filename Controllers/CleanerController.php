@@ -70,7 +70,11 @@ class CleanerController extends Controller
         ]);
 
         $rf = $this->buildRfFromRequest($request);
-        $absPath = $this->service->resolvePath($rf['dir']);
+        // 支持直接传入绝对路径（用于未声明孤儿目录），否则按 dir 解析
+        $absPath = (string) $request->input('path', '');
+        if ($absPath === '') {
+            $absPath = $this->service->resolvePath($rf['dir']);
+        }
 
         if (! $absPath || (! is_dir($absPath) && ! is_file($absPath))) {
             return response()->json([

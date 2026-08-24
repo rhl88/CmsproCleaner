@@ -43,6 +43,9 @@ class CleanerService
         // 预加载当前已安装应用（app_id -> AppModel），用于区分已卸载残留
         $installedApps = $this->loadInstalledApps();
 
+        // 收集所有被应用声明的 storage 相对目录，用于识别未声明孤儿目录
+        $declaredStorageRel = [];
+
         $dirs = glob($this->appsPath . '/*', GLOB_ONLYDIR);
         sort($dirs);
 
@@ -58,8 +61,23 @@ class CleanerService
             }
 
             $runtimeFiles = $manifest['runtime_files'] ?? [];
+            if (! is_array($runtimeFiles)) {
+                $runtimeFiles = [];
+            }
+
+            // 收集所有声明的 storage 相对目录（供未声明目录判定）
+            foreach ($runtimeFiles as $rf) {
+                if (! is_array($rf)) {
+                    continue;
+                }
+                $rel = $this->storageRelOfDir((string) ($rf['dir'] ?? ''));
+                if ($rel !== null) {
+                    $declaredStorageRel[] = $rel;
+                }
+            }
+
             // 空目录时跳过（无运行时文件声明）
-            if (! is_array($runtimeFiles) || empty($runtimeFiles)) {
+            if (empty($runtimeFiles)) {
                 continue;
             }
 
@@ -95,7 +113,157 @@ class CleanerService
             }
         }
 
+        // 末位展示 storage 中未被任何应用声明的目录（孤儿），供确认清理
+        $unmanaged = $this->scanUnmanagedStorageDirs($declaredStorageRel);
+        if (! empty($unmanaged)) {
+            $result[] = [
+                'app_name' => 'storage 未声明目录',
+                'app_dir' => 'storage',
+                'app_id' => '',
+                'app_status' => 'unmanaged',
+                'app_status_label' => '未声明',
+                'app_status_badge' => 'warning',
+                'items' => $unmanaged,
+            ];
+        }
+
         return $result;
+    }
+
+    /**
+     * 提取 dir 的 storage 相对路径表示（非 storage 范围返回 null）
+     *
+     * public/uploads、public/、app/Apps、绝对路径均不属 storage 相对目录；
+     * 其余（如 app_versionsvr/private、app/ipdb、upgrades）视为 storage 相对路径。
+     */
+    protected function storageRelOfDir(string $dir): ?string
+    {
+        $dir = trim($dir);
+        if ($dir === '') {
+            return null;
+        }
+        if ($this->isAbsolutePath($dir)) {
+            return null;
+        }
+        $normalized = str_replace('\\', '/', $dir);
+        if (str_starts_with($normalized, 'public/')) {
+            return null;
+        }
+        if (str_starts_with($normalized, 'app/Apps')) {
+            return null;
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * 扫描 storage 中未被任何应用 runtime_files 声明的目录
+     *
+     * 特征识别参考 CmsproMigrator\Support\StorageDataCatalog：
+     * 扫描 storage/app 一级子目录 + storage/app/private、public 二级子目录，
+     * 排除框架/运行容器目录。未被声明覆盖的即为孤儿目录，供人工确认清理。
+     *
+     * @param array<int, string> $declaredStorageRel 已声明的 storage 相对目录
+     * @return array<int, array<string, mixed>>
+     */
+    protected function scanUnmanagedStorageDirs(array $declaredStorageRel): array
+    {
+        $candidates = [];
+        $appBase = $this->storagePath . DIRECTORY_SEPARATOR . 'app';
+
+        foreach ($this->childDirs($appBase) as $name) {
+            $candidates[] = 'app/' . $name;
+        }
+        foreach (['app/private', 'app/public'] as $parent) {
+            foreach ($this->childDirs($this->storagePath . DIRECTORY_SEPARATOR . $parent) as $name) {
+                $candidates[] = $parent . '/' . $name;
+            }
+        }
+
+        // 框架/运行容器目录，不作为孤儿展示
+        $never = ['app/private', 'app/public', 'app/tmp', 'app_migrator', 'framework'];
+
+        $result = [];
+        foreach ($candidates as $rel) {
+            if (in_array($rel, $never, true)) {
+                continue;
+            }
+            if ($this->isDeclaredStorageDir($rel, $declaredStorageRel)) {
+                continue;
+            }
+
+            $absPath = $this->storagePath . DIRECTORY_SEPARATOR . ltrim(str_replace('/', DIRECTORY_SEPARATOR, $rel), DIRECTORY_SEPARATOR);
+            $exists = is_dir($absPath);
+            $size = $exists ? $this->dirSize($absPath) : 0;
+
+            $result[] = [
+                'app_name' => 'storage',
+                'app_dir' => 'storage',
+                'app_id' => '',
+                'key' => 'storage_unmanaged_' . preg_replace('/[^a-z0-9]+/i', '_', str_replace('/', '-', $rel)),
+                'name' => basename($rel),
+                'dir' => $rel,
+                'path' => $absPath,
+                'type' => 'other',
+                'description' => '未在各应用 manifest runtime_files 中声明的 storage 目录，请确认内容后再决定是否清理',
+                'cleanable' => true,
+                'strategy' => 'manual',
+                'keep' => 0,
+                'ttl_days' => 0,
+                'pattern' => [],
+                'protected' => false,
+                'exists' => $exists,
+                'size' => $size,
+                'size_human' => $exists ? $this->humanSize($size) : '-',
+                'file_count' => $exists ? $this->fileCount($absPath) : 0,
+                'candidates' => [],
+            ];
+        }
+
+        usort($result, fn ($a, $b) => strcmp($a['dir'], $b['dir']));
+
+        return $result;
+    }
+
+    /**
+     * 判断相对 storage 目录是否已被任何应用声明覆盖（精确或前缀）
+     *
+     * @param array<int, string> $declaredStorageRel
+     */
+    protected function isDeclaredStorageDir(string $rel, array $declaredStorageRel): bool
+    {
+        foreach ($declaredStorageRel as $declared) {
+            if ($rel === $declared) {
+                return true;
+            }
+            // 声明是当前目录的子路径（如声明 filters 覆盖更深处），视为已覆盖
+            if (str_starts_with($rel, $declared . '/')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * 列出目录的一级子目录名（目录不存在返回空数组）
+     *
+     * @return array<int, string>
+     */
+    protected function childDirs(string $absPath): array
+    {
+        if (! is_dir($absPath)) {
+            return [];
+        }
+
+        $names = [];
+        foreach (scandir($absPath) ?: [] as $name) {
+            if ($name !== '.' && $name !== '..' && is_dir($absPath . DIRECTORY_SEPARATOR . $name)) {
+                $names[] = $name;
+            }
+        }
+
+        return $names;
     }
 
     /**

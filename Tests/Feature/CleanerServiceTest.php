@@ -120,6 +120,44 @@ class CleanerServiceTest extends TestCase
         $this->assertCount(0, $candidates);
     }
 
+    public function test_scanAll识别未声明的storage目录为孤儿组(): void
+    {
+        // 在真实 storage/app 下创建临时目录，模拟未声明孤儿
+        $dir = storage_path('app/cleaner_orphan_' . uniqid());
+        File::makeDirectory($dir, 0755, true);
+        file_put_contents($dir . '/t.txt', 'x');
+
+        try {
+            $groups = $this->service->scanAll();
+            $orphan = null;
+            foreach ($groups as $group) {
+                if (($group['app_status'] ?? '') === 'unmanaged') {
+                    $orphan = $group;
+                    break;
+                }
+            }
+
+            $this->assertNotNull($orphan, '应存在未声明孤儿分组');
+            $this->assertSame('未声明', $orphan['app_status_label']);
+            $dirs = array_column($orphan['items'], 'dir');
+            $target = 'app/' . basename($dir);
+            $this->assertContains($target, $dirs);
+
+            $found = null;
+            foreach ($orphan['items'] as $item) {
+                if ($item['dir'] === $target) {
+                    $found = $item;
+                }
+            }
+            $this->assertNotNull($found);
+            $this->assertTrue($found['exists']);
+        } finally {
+            if (is_dir($dir)) {
+                File::deleteDirectory($dir);
+            }
+        }
+    }
+
     public function test_scanAll仅返回含有runtime_files声明的应用(): void
     {
         // 使用真实应用清单扫描：只要不抛异常且返回数组即可
