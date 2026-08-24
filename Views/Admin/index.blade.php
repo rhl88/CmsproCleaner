@@ -31,6 +31,7 @@
 .status-tag.success{background:#16a34a;}
 .status-tag.warning{background:#d97706;}
 .status-tag.danger{background:#dc2626;}
+.status-tag.primary{background:#2563eb;}
         .strategy-map-label{color:#64748b;}
         .case-empty{text-align:center;padding:60px 0;color:#999;}
         .case-empty .case-icon{font-size:48px;color:#cbd5e1;margin-bottom:12px;}

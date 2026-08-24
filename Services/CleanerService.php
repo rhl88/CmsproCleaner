@@ -113,6 +113,20 @@ class CleanerService
             }
         }
 
+        // 系统级清理项（框架缓存、日志、临时文件等）
+        $systemItems = $this->scanSystemItems();
+        if (! empty($systemItems)) {
+            $result[] = [
+                'app_name' => '系统级清理',
+                'app_dir' => 'system',
+                'app_id' => '',
+                'app_status' => 'system',
+                'app_status_label' => '系统级',
+                'app_status_badge' => 'primary',
+                'items' => $systemItems,
+            ];
+        }
+
         // 末位展示 storage 中未被任何应用声明的目录（孤儿），供确认清理
         $unmanaged = $this->scanUnmanagedStorageDirs($declaredStorageRel);
         if (! empty($unmanaged)) {
@@ -223,6 +237,97 @@ class CleanerService
         usort($result, fn ($a, $b) => strcmp($a['dir'], $b['dir']));
 
         return $result;
+    }
+
+    /**
+     * 系统级清理项清单（框架缓存、日志、临时文件等）
+     *
+     * 所有 dir 均为 storage 相对路径；删除后可自动重建或由 TTL 判定可清理。
+     */
+    protected function systemRuntimeItems(): array
+    {
+        return [
+            [
+                'key' => 'view_compiled',
+                'name' => '视图编译缓存',
+                'dir' => 'framework/views',
+                'type' => 'cache',
+                'description' => 'Blade 编译后的视图缓存，删除后访问页面会自动重新编译',
+                'cleanable' => true,
+                'strategy' => 'manual',
+                'pattern' => [],
+                'protected' => false,
+            ],
+            [
+                'key' => 'file_cache',
+                'name' => '框架文件缓存',
+                'dir' => 'framework/cache/data',
+                'type' => 'cache',
+                'description' => '文件缓存数据（Cache 驱动的落盘文件），删除后自动重建',
+                'cleanable' => true,
+                'strategy' => 'manual',
+                'pattern' => [],
+                'protected' => false,
+            ],
+            [
+                'key' => 'system_logs',
+                'name' => '日志文件',
+                'dir' => 'logs',
+                'type' => 'log',
+                'description' => '应用日志，超过 7 天自动标记可清理',
+                'cleanable' => true,
+                'strategy' => 'ttl',
+                'ttl_days' => 7,
+                'pattern' => ['*.log'],
+                'protected' => false,
+            ],
+            [
+                'key' => 'sessions',
+                'name' => '会话文件',
+                'dir' => 'framework/sessions',
+                'type' => 'temp',
+                'description' => '会话文件，删除会导致所有当前登录用户被登出，请谨慎',
+                'cleanable' => true,
+                'strategy' => 'manual',
+                'pattern' => [],
+                'protected' => false,
+            ],
+            [
+                'key' => 'testing_tmp',
+                'name' => '测试临时文件',
+                'dir' => 'framework/testing',
+                'type' => 'temp',
+                'description' => '运行测试时生成的临时文件',
+                'cleanable' => true,
+                'strategy' => 'manual',
+                'pattern' => [],
+                'protected' => false,
+            ],
+        ];
+    }
+
+    /**
+     * 扫描系统级清理项，返回与运行时项相同的 item 结构
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function scanSystemItems(): array
+    {
+        $items = [];
+        foreach ($this->systemRuntimeItems() as $rf) {
+            $item = $this->buildItem('system', 'system', $rf);
+            if (empty($item['path'])) {
+                continue;
+            }
+            $item['app_name'] = 'system';
+            $item['exists'] = is_dir($item['path']) || is_file($item['path']);
+            $item['size'] = $item['exists'] ? $this->dirSize($item['path']) : 0;
+            $item['size_human'] = $item['exists'] ? $this->humanSize($item['size']) : '-';
+            $item['file_count'] = $item['exists'] ? $this->fileCount($item['path']) : 0;
+            $items[] = $item;
+        }
+
+        return $items;
     }
 
     /**

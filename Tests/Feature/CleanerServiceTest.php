@@ -183,6 +183,22 @@ class CleanerServiceTest extends TestCase
         }
     }
 
+    public function test_scanAll包含系统级清理分组(): void
+    {
+        $groups = $this->service->scanAll();
+        $found = null;
+        foreach ($groups as $group) {
+            if (($group['app_status'] ?? '') === 'system') {
+                $found = $group;
+                break;
+            }
+        }
+
+        $this->assertNotNull($found, '应存在系统级清理分组');
+        $this->assertSame('系统级清理', $found['app_name']);
+        $this->assertNotEmpty($found['items']);
+    }
+
     public function test_scanAll仅返回含有runtime_files声明的应用(): void
     {
         // 使用真实应用清单扫描：只要不抛异常且返回数组即可
