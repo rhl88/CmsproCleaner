@@ -27,6 +27,10 @@
         .cleaner-tag.danger{color:#dc2626;border-color:#fecaca;background:#fef2f2;}
         .cleaner-tag.ok{color:#16a34a;border-color:#bbf7d0;background:#f0fdf4;}
         .cleaner-tag.warn{color:#d97706;border-color:#fde68a;background:#fffbeb;}
+.status-tag{position:relative;top:-1px;display:inline-block;padding:1px 8px;font-size:12px;border-radius:10px;color:#fff;vertical-align:middle;}
+.status-tag.success{background:#16a34a;}
+.status-tag.warning{background:#d97706;}
+.status-tag.danger{background:#dc2626;}
         .strategy-map-label{color:#64748b;}
         .case-empty{text-align:center;padding:60px 0;color:#999;}
         .case-empty .case-icon{font-size:48px;color:#cbd5e1;margin-bottom:12px;}
@@ -148,7 +152,9 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             html += '<div class="layui-colla-item">';
             html += '<h2 class="layui-colla-title">';
             html += '<i class="fa fa-folder-open" style="margin-right:6px;color:#2563eb;"></i>';
-            html += group.app_name + ' <span style="font-size:12px;color:#999;">(' + group.app_id + ')</span>';
+            html += group.app_name;
+            html += ' <span class="status-tag ' + (group.app_status_badge || '') + '" title="' + (group.app_status_label || '') + '">' + (group.app_status_label || group.app_status || '') + '</span>';
+            html += ' <span style="font-size:12px;color:#999;">(' + group.app_id + ')' + (group.app_dir ? ' · ' + group.app_dir : '') + '</span>';
             html += '<span class="strategy-map-label" style="margin-left:10px;">' + group.items.length + ' 项</span>';
             html += '</h2>';
             html += '<div class="layui-colla-content">';

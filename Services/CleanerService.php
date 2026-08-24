@@ -40,11 +40,13 @@ class CleanerService
     {
         $result = [];
 
+        // 预加载当前已安装应用（app_id -> AppModel），用于区分已卸载残留
+        $installedApps = $this->loadInstalledApps();
+
         $dirs = glob($this->appsPath . '/*', GLOB_ONLYDIR);
         sort($dirs);
 
         foreach ($dirs as $dir) {
-            $appName = basename($dir);
             $manifestPath = $dir . '/manifest.json';
             if (! is_file($manifestPath)) {
                 continue;
@@ -61,7 +63,10 @@ class CleanerService
                 continue;
             }
 
-            $appId = $manifest['id'] ?? $appName;
+            $appId = $manifest['id'] ?? basename($dir);
+            $appName = (string) ($manifest['name'] ?? basename($dir));
+            $appStatus = $this->resolveAppStatus($installedApps, $appId);
+
             $items = [];
             foreach ($runtimeFiles as $rf) {
                 if (! is_array($rf) || empty($rf['dir'])) {
@@ -80,13 +85,51 @@ class CleanerService
             if (! empty($items)) {
                 $result[] = [
                     'app_name' => $appName,
+                    'app_dir' => basename($dir),
                     'app_id' => $appId,
+                    'app_status' => $appStatus['code'],
+                    'app_status_label' => $appStatus['label'],
+                    'app_status_badge' => $appStatus['badge'],
                     'items' => $items,
                 ];
             }
         }
 
         return $result;
+    }
+
+    /**
+     * 加载当前已安装应用（app_id => AppModel）
+     *
+     * @return \App\Models\AppModel[]
+     */
+    protected function loadInstalledApps(): array
+    {
+        try {
+            return \App\Models\AppModel::all()->keyBy('app_id')->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * 解析应用的安装状态（enabled/installed/disabled/uninstalled）
+     *
+     * @param \App\Models\AppModel[] $installedApps
+     * @return array{code: string, label: string, badge: string}
+     */
+    protected function resolveAppStatus(array $installedApps, string $appId): array
+    {
+        $model = $installedApps[$appId] ?? null;
+        if ($model === null) {
+            return ['code' => 'uninstalled', 'label' => '已卸载', 'badge' => 'danger'];
+        }
+
+        return match ($model->status->value ?? null) {
+            \App\Enums\AppStatus::ENABLED->value => ['code' => 'enabled', 'label' => '已启用', 'badge' => 'success'],
+            \App\Enums\AppStatus::DISABLED->value => ['code' => 'disabled', 'label' => '已禁用', 'badge' => 'warning'],
+            default => ['code' => 'installed', 'label' => '已安装', 'badge' => 'warning'],
+        };
     }
 
     /**

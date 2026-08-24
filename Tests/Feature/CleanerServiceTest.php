@@ -127,7 +127,10 @@ class CleanerServiceTest extends TestCase
         $this->assertIsArray($groups);
         foreach ($groups as $group) {
             $this->assertArrayHasKey('app_name', $group);
+            $this->assertArrayHasKey('app_dir', $group);
             $this->assertArrayHasKey('app_id', $group);
+            $this->assertArrayHasKey('app_status', $group);
+            $this->assertArrayHasKey('app_status_label', $group);
             $this->assertNotEmpty($group['items']);
             foreach ($group['items'] as $item) {
                 $this->assertArrayHasKey('path', $item);
