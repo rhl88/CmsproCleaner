@@ -1,0 +1,20 @@
+# 环境与密钥
+.env
+.env.*
+*.pem
+*.key
+
+# 运行产物
+*.exe
+*.bak
+*.tmp
+*.log
+
+# 虚拟环境 / 依赖
+venv/
+vendor/
+node_modules/
+
+# 系统杂项
+.DS_Store
+Thumbs.db

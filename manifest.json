@@ -1,0 +1,36 @@
+{
+    "id": "cmspro.cleaner",
+    "name": "清理助手",
+    "description": "扫描各应用 manifest.json 声明的运行时文件（runtime_files），依据清理策略计算可清理项，预览确认后执行删除，删除记录写入操作日志",
+    "version": "1.0.0",
+    "icon": "fa fa-trash",
+    "author": "CmsPro",
+    "require": {
+        "php": ">=8.3",
+        "cmspro": ">=5.0.0"
+    },
+    "providers": [
+        "ServiceProvider"
+    ],
+    "install": "Install",
+    "menus": [
+        {
+            "title": "清理助手",
+            "icon": "fa fa-trash",
+            "path": "/admin/cmspro/cleaner",
+            "code": "admin_cmspro_cleaner",
+            "order": 95
+        }
+    ],
+    "permissions": [
+        {
+            "code": "cmspro.cleaner.manage",
+            "name": "清理助手管理"
+        },
+        {
+            "code": "cmspro.cleaner.clean",
+            "name": "执行清理"
+        }
+    ],
+    "runtime_files": []
+}

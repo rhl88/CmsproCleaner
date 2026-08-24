@@ -1,0 +1,563 @@
+<?php
+
+namespace App\Apps\CmsproCleaner\Services;
+
+use App\Models\OperationLog;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\File;
+
+/**
+ * 清理助手核心服务
+ *
+ * 直接扫描 app/Apps/ 下各应用的 manifest.json，读取 runtime_files 声明，
+ * 收集运行时目录清单，依据 strategy（keep_latest / ttl / manual / protected）
+ * 计算可清理文件。不依赖数据库建表。
+ */
+class CleanerService
+{
+    /**
+     * 应用根目录
+     */
+    protected string $appsPath;
+
+    /**
+     * storage 绝对路径
+     */
+    protected string $storagePath;
+
+    public function __construct()
+    {
+        $this->appsPath = config('apps.path', base_path('app/Apps'));
+        $this->storagePath = storage_path();
+    }
+
+    /**
+     * 扫描全部应用 manifest.json，聚合运行时文件声明与目录实际状态
+     *
+     * @return array<int, array<string, mixed>> 每个应用一个分组
+     */
+    public function scanAll(): array
+    {
+        $result = [];
+
+        $dirs = glob($this->appsPath . '/*', GLOB_ONLYDIR);
+        sort($dirs);
+
+        foreach ($dirs as $dir) {
+            $appName = basename($dir);
+            $manifestPath = $dir . '/manifest.json';
+            if (! is_file($manifestPath)) {
+                continue;
+            }
+
+            $manifest = json_decode((string) file_get_contents($manifestPath), true);
+            if (! is_array($manifest)) {
+                continue;
+            }
+
+            $runtimeFiles = $manifest['runtime_files'] ?? [];
+            // 空目录时跳过（无运行时文件声明）
+            if (! is_array($runtimeFiles) || empty($runtimeFiles)) {
+                continue;
+            }
+
+            $appId = $manifest['id'] ?? $appName;
+            $items = [];
+            foreach ($runtimeFiles as $rf) {
+                if (! is_array($rf) || empty($rf['dir'])) {
+                    continue;
+                }
+                $item = $this->buildItem($appName, $appId, $rf);
+                if ($item['path']) {
+                    $item['exists'] = is_dir($item['path']) || is_file($item['path']);
+                    $item['size'] = $item['exists'] ? $this->dirSize($item['path']) : 0;
+                    $item['size_human'] = $item['exists'] ? $this->humanSize($item['size']) : '-';
+                    $item['file_count'] = $item['exists'] ? $this->fileCount($item['path']) : 0;
+                    $items[] = $item;
+                }
+            }
+
+            if (! empty($items)) {
+                $result[] = [
+                    'app_name' => $appName,
+                    'app_id' => $appId,
+                    'items' => $items,
+                ];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * 计算单个 runtime_files 声明的绝对路径与基础信息
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildItem(string $appName, string $appId, array $rf): array
+    {
+        $dir = trim((string) ($rf['dir'] ?? ''));
+
+        // 解析绝对路径
+        $absPath = $this->resolvePath($dir);
+
+        return [
+            'app_name' => $appName,
+            'app_id' => $appId,
+            'key' => $rf['key'] ?? '',
+            'name' => $rf['name'] ?? $dir,
+            'dir' => $dir,
+            'path' => $absPath,
+            'type' => $rf['type'] ?? 'other',
+            'description' => $rf['description'] ?? '',
+            'cleanable' => (bool) ($rf['cleanable'] ?? true),
+            'strategy' => $rf['strategy'] ?? 'manual',
+            'keep' => (int) ($rf['keep'] ?? 0),
+            'ttl_days' => (int) ($rf['ttl_days'] ?? 0),
+            'pattern' => $rf['pattern'] ?? [],
+            'protected' => (bool) ($rf['protected'] ?? false),
+            'exists' => false,
+            'size' => 0,
+            'size_human' => '-',
+            'file_count' => 0,
+            'candidates' => [],
+        ];
+    }
+
+    /**
+     * 解析 runtime_files.dir 为绝对路径
+     *
+     * 依据开发文档：
+     * - 相对 storage/ 根：如 app_versionsvr/packages → storage/app_versionsvr/packages
+     * - public/uploads/ 前缀：uploads/xxx → public/uploads/xxx
+     * - public/ 前缀：public/xxx → public/xxx
+     * - app/Apps/ 前缀或应用内目录：解析到项目根
+     * - 绝对路径：直接使用
+     *
+     * @return string 解析后的绝对路径，无法解析返回空串
+     */
+    public function resolvePath(string $dir): string
+    {
+        $dir = trim($dir);
+        if ($dir === '' || $dir === 'sys_get_temp_dir()') {
+            return '';
+        }
+
+        // 绝对路径直接使用（如 /tmp/xxx 或 Windows C:\xxx）
+        if ($this->isAbsolutePath($dir)) {
+            return $dir;
+        }
+
+        $normalized = str_replace('\\', '/', $dir);
+        // public/uploads 前缀：相对 public/
+        if (str_starts_with($normalized, 'public/uploads')) {
+            return public_path(substr($normalized, strlen('public/')));
+        }
+        // public 前缀：相对 public/
+        if (str_starts_with($normalized, 'public/')) {
+            return public_path(substr($normalized, strlen('public/')));
+        }
+        // app/Apps 前缀：相对项目根
+        if (str_starts_with($normalized, 'app/Apps')) {
+            return base_path($normalized);
+        }
+        // 应用内目录（如 app/ipdb、app/private/mddoc）：相对项目根
+        if (str_starts_with($normalized, 'app/')) {
+            return base_path($normalized);
+        }
+
+        // 其余相对 storage/ 根
+        return $this->storagePath . DIRECTORY_SEPARATOR . $normalized;
+    }
+
+    protected function isAbsolutePath(string $path): bool
+    {
+        // Unix 绝对路径
+        if (str_starts_with($path, '/')) {
+            return true;
+        }
+        // Windows 绝对路径（盘符）
+        if (preg_match('/^[A-Za-z]:[\\\\\/]/', $path)) {
+            return true;
+        }
+        // Windows UNC
+        if (str_starts_with($path, '\\\\')) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 计算某一路径下所有可清理文件
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function computeCandidates(string $absPath, array $rf): array
+    {
+        if (! is_dir($absPath)) {
+            return [];
+        }
+
+        $strategy = $rf['strategy'] ?? 'manual';
+        // protected 策略：永不产生可清理项
+        if ($strategy === 'protected' || ! empty($rf['protected'])) {
+            return [];
+        }
+
+        $candidates = [];
+        $pattern = $rf['pattern'] ?? [];
+
+        // 收集目标文件
+        if (is_file($absPath)) {
+            $files = [$absPath];
+        } else {
+            $files = $this->collectFiles($absPath, $pattern);
+        }
+
+        if (empty($files)) {
+            return [];
+        }
+
+        // 计算每个文件的清理依据，并打上可清理标记
+        foreach ($files as $file) {
+            $mtime = (int) @filemtime($file);
+            $ageDays = $mtime > 0 ? max(0, (time() - $mtime) / 86400) : 0;
+            $size = (int) @filesize($file);
+
+            $entry = [
+                'path' => $file,
+                'display_path' => $this->shortPath($file),
+                'size' => $size,
+                'size_human' => $this->humanSize($size),
+                'mtime' => $mtime,
+                'mtime_text' => $mtime > 0 ? date('Y-m-d H:i:s', $mtime) : '-',
+                'age_days' => round($ageDays, 1),
+                'cleanable' => false,
+                'reason' => '',
+            ];
+
+            $entry = $this->judgeCleanable($entry, $strategy, $rf, $ageDays);
+            $candidates[] = $entry;
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * 按策略判定某个文件是否可清理，并给出原因
+     *
+     * @return array<string, mixed>
+     */
+    protected function judgeCleanable(array $entry, string $strategy, array $rf, float $ageDays): array
+    {
+        switch ($strategy) {
+            case 'ttl':
+                $ttl = (int) ($rf['ttl_days'] ?? 30);
+                if ($ttl > 0 && $ageDays > $ttl) {
+                    $entry['cleanable'] = true;
+                    $entry['reason'] = "超过 {$ttl} 天未修改";
+                }
+                break;
+
+            case 'keep_latest':
+                $keep = (int) ($rf['keep'] ?? 5);
+                // 需要排序后保留最近 N 个；此处先记录原始信息，由上层做整体排序判断
+                $entry['keep_count'] = $keep;
+                break;
+
+            case 'manual':
+                // 仅人工：默认不可自动清理，但标记为可选删除
+                $entry['cleanable'] = false;
+                $entry['reason'] = '仅人工清理';
+                break;
+
+            default:
+                // protected 或未知策略
+                $entry['cleanable'] = false;
+                $entry['reason'] = '受保护，禁止清理';
+                break;
+        }
+
+        return $entry;
+    }
+
+    /**
+     * 对 keep_latest 策略应用「保留最近 N 个」规则
+     */
+    protected function applyKeepLatest(array $candidates, int $keep): array
+    {
+        // 按 mtime 降序（新的在前）
+        usort($candidates, fn ($a, $b) => ($b['mtime'] ?? 0) <=> ($a['mtime'] ?? 0));
+
+        $total = count($candidates);
+        foreach ($candidates as $i => &$entry) {
+            if ($i < $keep) {
+                $entry['cleanable'] = false;
+                $entry['reason'] = "保留最近 {$keep} 个";
+            } else {
+                $entry['cleanable'] = true;
+                $entry['reason'] = "超出保留最近 {$keep} 个（共 {$total} 个）";
+            }
+        }
+        unset($entry);
+
+        return $candidates;
+    }
+
+    /**
+     * 收集目录下匹配 pattern 的文件（递归，忽略子目录名与隐藏文件控制）
+     *
+     * @param array<string> $pattern 通配符数组，如 ["*.zip"]
+     * @return array<string> 绝对路径数组
+     */
+    protected function collectFiles(string $dir, array $pattern): array
+    {
+        $files = [];
+        $pattern = array_filter($pattern, fn ($p) => trim((string) $p) !== '');
+
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)
+        );
+
+        foreach ($iterator as $file) {
+            if (! $file->isFile()) {
+                continue;
+            }
+            $name = $file->getFilename();
+            // 跳过隐藏文件与临时文件
+            if (str_starts_with($name, '.') || str_ends_with($name, '.tmp') || str_ends_with($name, '~')) {
+                continue;
+            }
+            $abs = $file->getPathname();
+            if (empty($pattern)) {
+                $files[] = $abs;
+                continue;
+            }
+            foreach ($pattern as $p) {
+                if (fnmatch($p, $name)) {
+                    $files[] = $abs;
+                    break;
+                }
+            }
+        }
+
+        // 排序便于展示稳定
+        sort($files);
+        return $files;
+    }
+
+    /**
+     * 计算目录/文件大小
+     */
+    protected function dirSize(string $path): int
+    {
+        if (is_file($path)) {
+            return (int) @filesize($path);
+        }
+        if (! is_dir($path)) {
+            return 0;
+        }
+        $size = 0;
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if ($file->isFile()) {
+                $size += (int) @filesize($file->getPathname());
+            }
+        }
+        return $size;
+    }
+
+    /**
+     * 统计目录下文件个数
+     */
+    protected function fileCount(string $path): int
+    {
+        if (is_file($path)) {
+            return 1;
+        }
+        if (! is_dir($path)) {
+            return 0;
+        }
+        $count = 0;
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if ($file->isFile()) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    /**
+     * 计算预览结果（对外 API 使用）：
+     * 返回路径的处理结果，包含是否可批量清理及明细。
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function preview(array $rf, string $absPath): array
+    {
+        $candidates = $this->computeCandidates($absPath, $rf);
+
+        // keep_latest 策略在 computeCandidates 中未整体排序，这里补做
+        if (($rf['strategy'] ?? 'manual') === 'keep_latest') {
+            $keep = (int) ($rf['keep'] ?? 5);
+            $candidates = $this->applyKeepLatest($candidates, $keep);
+        }
+
+        // manual: 标记为可人工选择删除（非 protected 时）
+        if (($rf['strategy'] ?? 'manual') === 'manual' && empty($rf['protected'])) {
+            foreach ($candidates as &$entry) {
+                $entry['cleanable'] = true;
+                $entry['reason'] = '人工清理';
+            }
+            unset($entry);
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * 执行删除一组文件，返回统计
+     *
+     * @param array<string> $paths 待删除的绝对路径
+     * @param array<string, mixed> $rf runtime_files 声明
+     * @return array<string, mixed> [deleted, freed, failures]
+     */
+    public function delete(array $paths, array $rf): array
+    {
+        $deleted = 0;
+        $freed = 0;
+        $failures = [];
+
+        foreach ($paths as $idx => $path) {
+            // 基本安全校验：拒绝空路径、根路径、站点关键目录
+            if (! $this->isSafeToDelete($path)) {
+                $failures[$idx] = '路径非法，已跳过：' . $this->shortPath($path);
+                continue;
+            }
+
+            // 若为目录，则整目录删除（对 runtime_files 顶层路径删除）
+            try {
+                if (is_dir($path)) {
+                    $size = $this->dirSize($path);
+                    if (@File::deleteDirectory($path)) {
+                        $deleted++;
+                        $freed += $size;
+                        Log::info('清理助手删除目录', ['path' => $path]);
+                    } else {
+                        $failures[$idx] = '目录删除失败：' . $this->shortPath($path);
+                    }
+                } elseif (is_file($path)) {
+                    $size = (int) @filesize($path);
+                    if (@unlink($path)) {
+                        $deleted++;
+                        $freed += $size;
+                        Log::info('清理助手删除文件', ['path' => $path]);
+                    } else {
+                        $failures[$idx] = '文件删除失败：' . $this->shortPath($path);
+                    }
+                } else {
+                    $failures[$idx] = '路径不存在：' . $this->shortPath($path);
+                }
+            } catch (\Throwable $e) {
+                $failures[$idx] = '删除异常：' . $e->getMessage();
+            }
+        }
+
+        return [
+            'deleted' => $deleted,
+            'freed' => $freed,
+            'failures' => $failures,
+        ];
+    }
+
+    /**
+     * 记录清理操作日志到 admin_operation_logs
+     */
+    public function logClean(array $rf, array $paths, int $freed, string $result, string $errorMessage = ''): void
+    {
+        try {
+            if (! class_exists(OperationLog::class)) {
+                return;
+            }
+            $user = auth('admin')->user();
+            OperationLog::create([
+                'user_id' => $user->id ?? 0,
+                'module' => 'cmspro.cleaner',
+                'action' => 'clean',
+                'method' => 'POST',
+                'path' => '/admin/cmspro/cleaner/api/clean',
+                'params' => [
+                    'app' => $rf['app_name'] ?? '',
+                    'key' => $rf['key'] ?? '',
+                    'name' => $rf['name'] ?? '',
+                    'dir' => $rf['dir'] ?? '',
+                    'cleaned' => count($paths),
+                    'freed' => $freed,
+                    'result' => $result,
+                ],
+                'ip' => request()->ip() ?? '',
+                'user_agent' => request()->userAgent() ?? '',
+                'status' => 1,
+                'error_message' => $errorMessage ?: null,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('清理操作日志记录失败', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * 删除安全校验：防止误删系统关键目录/项目根
+     */
+    protected function isSafeToDelete(string $path): bool
+    {
+        if ($path === '' || $path === DIRECTORY_SEPARATOR) {
+            return false;
+        }
+        // 项目根与 storage 根受保护
+        $root = rtrim(base_path(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        if (str_starts_with($path, $root) && rtrim($path, DIRECTORY_SEPARATOR) === rtrim(base_path(), DIRECTORY_SEPARATOR)) {
+            return false;
+        }
+        $storageRoot = rtrim($this->storagePath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        if (rtrim($path, DIRECTORY_SEPARATOR) === rtrim($this->storagePath, DIRECTORY_SEPARATOR)) {
+            return false;
+        }
+        // 禁止删除 public 根
+        $publicRoot = rtrim(public_path(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        if (rtrim($path, DIRECTORY_SEPARATOR) === rtrim(public_path(), DIRECTORY_SEPARATOR)) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 缩短路径展示：相对项目根
+     */
+    protected function shortPath(string $path): string
+    {
+        $base = base_path();
+        if (str_starts_with($path, $base)) {
+            return '...' . substr($path, strlen($base));
+        }
+        return $path;
+    }
+
+    protected function humanSize(int $bytes): string
+    {
+        if ($bytes >= 1073741824) {
+            return round($bytes / 1073741824, 2) . ' GB';
+        }
+        if ($bytes >= 1048576) {
+            return round($bytes / 1048576, 2) . ' MB';
+        }
+        if ($bytes >= 1024) {
+            return round($bytes / 1024, 2) . ' KB';
+        }
+        return $bytes . ' B';
+    }
+}
