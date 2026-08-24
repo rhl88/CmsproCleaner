@@ -547,7 +547,7 @@ class CleanerService
         return $path;
     }
 
-    protected function humanSize(int $bytes): string
+    public function humanSize(int $bytes): string
     {
         if ($bytes >= 1073741824) {
             return round($bytes / 1073741824, 2) . ' GB';
