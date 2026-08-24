@@ -1341,7 +1341,7 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         return html;
     }
 
-    // 清理按钮事件委托
+    // 清理按钮：进入预览确认（与「查看文件」一致，须勾选后二次确认，杜绝直接执行清理）
     $(document).on('click', '.clean-btn', function(){
         if(!needPerm('cmspro.cleaner.clean')) return;
         if($(this).data('protected')){
@@ -1349,41 +1349,30 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             return;
         }
         var dir = $(this).data('dir');
-        layer.confirm('确认清理目录「' + dir + '」下的全部文件吗？<br>此操作将直接删除该目录内容，且不可恢复。', {
-            icon: 3,
-            title: '清理确认',
-            shade: [0.5, '#000'],
-            shadeClose: 0,
-            closeBtn: 1,
-            btn: ['确认清理', '取消'],
-            btnAlign: 'r'
-        }, function(index){
-            layer.close(index);
-            doCleanDirect(dir);
-        });
-    });
-
-    // 直接清理整个目录下的文件
-    function doCleanDirect(dir){
+        var rf = {
+            app_name: '', key: '', name: dir, dir: dir,
+            type: 'other', description: '', cleanable: true,
+            strategy: 'manual', keep: 0, ttl_days: 0, pattern: [], protected: 0
+        };
         var load = layer.load(1, {shade: [0.3, '#000']});
         $.post(apiBase + '/preview', {
-            app_name: '', key: '', name: dir, dir: dir,
-            type: 'other', description: '', cleanable: 1,
-            strategy: 'manual', keep: 0, ttl_days: 0, pattern: [], protected: 0
+            app_name: rf.app_name, key: rf.key, name: rf.name, dir: rf.dir,
+            type: rf.type, description: rf.description, cleanable: rf.cleanable ? 1 : 0,
+            strategy: rf.strategy, keep: rf.keep, ttl_days: rf.ttl_days, pattern: rf.pattern, protected: rf.protected ? 1 : 0
         }, function(res){
             layer.close(load);
             if(res.code !== 0){
-                layer.msg(res.message || '预览失败');
+                layer.msg(res.message || '预览失败', {icon: 2});
                 return;
             }
-            openPreviewDialog(res.data, function(paths, rf){
+            openPreviewDialog(res.data, function(paths){
                 executeClean(paths, rf);
             }, dir);
         }).fail(function(){
             layer.close(load);
             layer.msg('预览请求失败', {icon: 2});
         });
-    }
+    });
 
     // 查看文件（打开预览弹层）
     $(document).on('click', '.preview-btn', function(){
@@ -1422,6 +1411,8 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
     });
 
     var currentPreviewData = null;
+    // 当前预览弹窗已勾选文件路径集合（数据驱动选择，避免依赖懒渲染 DOM 的 checkbox 状态）
+    var previewSelection = null;
 
     // ---------- 文件预览树 ----------
     function esc(s){
@@ -1441,7 +1432,7 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
                 var isLast = idx === segs.length-1;
                 rel = rel.concat(seg);
                 if(!cur.children[seg]){
-                    cur.children[seg] = { name: seg, isDir: !isLast, rel: rel.slice(), children:{}, file: isLast ? c : null, subtreeCleanable:0, subtreeTotal:0 };
+                    cur.children[seg] = { name: seg, isDir: !isLast, rel: rel.slice(), children:{}, file: isLast ? c : null, subtreeCleanable:0, subtreeTotal:0, subtreeFiles:[] };
                 } else if(isLast){
                     cur.children[seg].file = c;
                 }
@@ -1452,6 +1443,7 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             if(!node.isDir){
                 node.subtreeCleanable = (node.file && node.file.cleanable) ? 1 : 0;
                 node.subtreeTotal = 1;
+                node.subtreeFiles = (node.file && node.file.cleanable && node.file.path) ? [node.file.path] : [];
                 if(out && out !== node){ out.push(node); }
                 return;
             }
@@ -1461,14 +1453,16 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
                 if(a.isDir !== b.isDir) return a.isDir ? -1 : 1;
                 return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
             });
-            var sc = 0, st = 0;
+            var sc = 0, st = 0, sf = [];
             arr.forEach(function(c){
                 sc += c.subtreeCleanable;
                 st += c.subtreeTotal;
+                sf = sf.concat(c.subtreeFiles);
             });
             node.childrenArr = arr;
             node.subtreeCleanable = sc;
             node.subtreeTotal = st;
+            node.subtreeFiles = sf;
             if(out && out !== node){ out.push(node); }
         }
         var outArr = [];
@@ -1496,8 +1490,9 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
                 html += '</div><div class="ct-children"></div></li>';
             } else {
                 var f = n.file, can = !!(f && f.cleanable);
+                var sel = previewSelection && previewSelection[f.path] ? 'checked' : '';
                 html += '<li class="ct-file" data-id="' + id + '"><div class="ct-row"><label class="ct-label">';
-                html += '<input type="checkbox" class="cleaner-file-cb" value="' + esc(f.path) + '" data-path="' + esc(f.path) + '" ' + (can?'checked':'') + ' ' + (can?'':'disabled') + '>';
+                html += '<input type="checkbox" class="cleaner-file-cb" value="' + esc(f.path) + '" data-path="' + esc(f.path) + '" ' + sel + ' ' + (can?'':'disabled') + '>';
                 html += '<i class="fa fa-file-o ct-icon"></i>';
                 html += '<span class="ct-name">' + esc(n.name) + '</span>';
                 html += '<span class="ct-meta">' + esc(f.size_human||'') + '</span>';
@@ -1529,6 +1524,9 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
     function openPreviewDialog(data, doneCallback, dir){
         currentPreviewData = data;
         var candidates = data.candidates || [];
+        // 数据驱动的选择集合：默认勾选全部可清理项
+        previewSelection = {};
+        candidates.forEach(function(c){ if(c.cleanable && c.path){ previewSelection[c.path] = true; } });
         $("#previewWrap").remove();
 
         var bodyHtml = '';
@@ -1573,6 +1571,20 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             closeBtn: 1,
             skin: 'preview-dialog',
             success: function(layero){
+                // 同步勾选显示，使 DOM checkbox 与 previewSelection 一致
+                function syncTreeCheckboxes(scope){
+                    scope.find('.cleaner-file-cb').each(function(){
+                        if(this.disabled) return;
+                        this.checked = !!previewSelection[this.getAttribute('data-path')];
+                    });
+                    scope.find('.ct-dir-cb').each(function(){
+                        var n = nodeMap[$(this).closest('.ct-dir').attr('data-id')];
+                        this.checked = !!(n && n.subtreeFiles && n.subtreeFiles.length
+                            && n.subtreeFiles.every(function(p){ return previewSelection[p]; }));
+                    });
+                    var all = (data.candidates || []).filter(function(c){ return c.cleanable && c.path; });
+                    layero.find('#selectAllCb').prop('checked', all.length > 0 && all.every(function(c){ return previewSelection[c.path]; }));
+                }
                 // 目录节点展开/折叠
                 layero.find('#previewTree').on('click', '.ct-tw, .ct-name, .ct-icon', function(e){
                     e.stopPropagation();
@@ -1585,10 +1597,19 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
                         expandTreeNode(row, nodeMap);
                     }
                 });
-                // 勾选目录 -> 选中/取消该目录下所有可清理文件
+                // 勾选目录 -> 选中/取消该目录下所有可清理文件（数据驱动，不受懒渲染影响）
                 layero.find('#previewTree').on('change', '.ct-dir-cb', function(){
                     var check = $(this).prop('checked');
-                    $(this).closest('.ct-dir').children('.ct-children').find('.cleaner-file-cb:not([disabled])').prop('checked', check);
+                    var n = nodeMap[$(this).closest('.ct-dir').attr('data-id')];
+                    (n && n.subtreeFiles || []).forEach(function(p){
+                        previewSelection[p] = check;
+                    });
+                    syncTreeCheckboxes(layero.find('#previewTree'));
+                });
+                // 勾选单个文件
+                layero.find('#previewTree').on('change', '.cleaner-file-cb', function(){
+                    previewSelection[this.getAttribute('data-path')] = this.checked;
+                    syncTreeCheckboxes(layero.find('#previewTree'));
                 });
                 // 全部展开 / 全部折叠
                 layero.find('#expandAllBtn').on('click', function(){
@@ -1601,24 +1622,36 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
                 // 全选/取消
                 layero.find('#selectAllCb').on('change', function(){
                     var check = $(this).prop('checked');
-                    layero.find('.cleaner-file-cb:not([disabled])').prop('checked', check);
+                    (data.candidates || []).forEach(function(c){
+                        if(c.cleanable && c.path){ previewSelection[c.path] = check; }
+                    });
+                    syncTreeCheckboxes(layero.find('#previewTree'));
                 });
-                // 默认全选
-                if(data.summary.cleanable > 0){
-                    layero.find('#selectAllCb').prop('checked', true);
-                }
-                // 执行清理
+                // 默认勾选所有可清理项并同步显示
+                syncTreeCheckboxes(layero.find('#previewTree'));
+                // 执行清理（数据驱动收集 + 二次确认，未勾选明确提示）
                 layero.find('#execCleanBtn').on('click', function(){
                     var paths = [];
-                    layero.find('.cleaner-file-cb:checked').each(function(){
-                        paths.push($(this).data('path'));
-                    });
+                    for(var p in previewSelection){
+                        if(previewSelection[p]){ paths.push(p); }
+                    }
                     if(!paths.length){
-                        layer.msg('请勾选至少一个文件');
+                        layer.msg('请勾选至少一个文件', {icon: 0});
                         return;
                     }
-                    layer.close(layerIndex);
-                    doneCallback(paths);
+                    layer.confirm('确认删除勾选的 <b>' + paths.length + '</b> 个文件吗？<br>此操作不可恢复。', {
+                        icon: 3,
+                        title: '清理确认',
+                        shade: [0.5, '#000'],
+                        shadeClose: 0,
+                        closeBtn: 1,
+                        btn: ['确认删除', '取消'],
+                        btnAlign: 'r'
+                    }, function(ci){
+                        layer.close(ci);
+                        layer.close(layerIndex);
+                        doneCallback(paths);
+                    });
                 });
             }
         });
