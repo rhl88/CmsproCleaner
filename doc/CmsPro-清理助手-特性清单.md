@@ -30,7 +30,7 @@
 | 权限码 | 名称 | 控制范围 |
 |--------|------|----------|
 | `cmspro.cleaner.manage` | 清理助手管理 | 访问首页、执行扫描 |
-| `cmspro.cleaner.clean` | 执行清理 | 预览清理项、执行删除、快速清理 |
+| `cmspro.cleaner.clean` | 执行清理 | 预览清理项、执行删除、快速清理、清理选中 |
 
 权限在后端 Controller 层强制校验（`authorizePermission`），前端通过 `admin.partials.permission-script` 注入的 `hasPermission` 做界面级显隐与点击拦截，前后端双重保障。
 

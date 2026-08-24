@@ -352,6 +352,117 @@
             background: #eef2ff;
             border-color: #c7d2fe;
         }
+        .clean-selected-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 14px;
+            font-size: 12px;
+            border-radius: 6px;
+            border: none;
+            background: #dc2626;
+            color: #fff;
+            cursor: pointer;
+            transition: background-color .2s ease, transform .1s ease;
+        }
+        .clean-selected-btn:hover {
+            background: #b91c1c;
+        }
+        .clean-selected-btn:active {
+            transform: scale(0.97);
+        }
+
+        /* 清理项勾选框 */
+        .clean-item-check {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            width: 22px;
+            height: 22px;
+            cursor: pointer;
+        }
+        .clean-item-check.disabled {
+            cursor: not-allowed;
+            opacity: 0.4;
+        }
+        .clean-item-check input[type="checkbox"] {
+            width: 15px;
+            height: 15px;
+            cursor: inherit;
+            accent-color: #4f46e5;
+        }
+
+        /* 批量清理进度弹窗 */
+        .qc-panel {
+            padding: 8px 4px 0;
+        }
+        .qc-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #4b5563;
+            padding-bottom: 8px;
+        }
+        .qc-head i {
+            color: #4f46e5;
+        }
+        .qc-counts {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 12px;
+            color: #6b7280;
+            padding-bottom: 8px;
+            flex-wrap: wrap;
+        }
+        .qc-bar {
+            height: 8px;
+            background: #eef0f4;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+        .qc-bar i {
+            display: block;
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #4f46e5, #7c3aed);
+            border-radius: 4px;
+            transition: width .25s ease;
+        }
+        .qc-log {
+            height: 300px;
+            overflow-y: auto;
+            background: #f9fafb;
+            border: 1px solid #eef0f4;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-family: Consolas, Monaco, monospace;
+            font-size: 12px;
+            line-height: 1.8;
+        }
+        .qc-log-line {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+        }
+        .qc-log-line i {
+            width: 14px;
+            margin-top: 3px;
+            flex-shrink: 0;
+        }
+        .qc-log-line .qc-log-text {
+            color: #374151;
+            word-break: break-all;
+        }
+        .qc-log-line i.fa-check-circle { color: #16a34a; }
+        .qc-log-line i.fa-times-circle { color: #dc2626; }
+        .qc-log-line i.fa-exclamation-triangle { color: #d97706; }
+        .qc-log-line i.fa-search, .qc-log-line i.fa-folder-open-o { color: #4f46e5; }
+        .qc-log-line i.fa-trash-o { color: #dc2626; }
+        .qc-log-line i.fa-circle-o { color: #9ca3af; }
 
         /* 应用卡片列表 */
         .apps-grid {
@@ -1004,6 +1115,9 @@
                     <span>清理项列表</span>
                 </div>
                 <div class="section-actions">
+                    <button class="clean-selected-btn" id="cleanSelectedBtn" style="display:none;" type="button">
+                        <i class="fa fa-trash"></i> 清理选中(<span class="count">0</span>)
+                    </button>
                     <span class="filter-tab active" data-filter="all">全部</span>
                     <span class="filter-tab" data-filter="risk">待清理</span>
                     <span class="filter-tab" data-filter="protected">受保护</span>
@@ -1112,6 +1226,10 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             }
             currentGroups = res.data.groups;
             renderSummary(res.data.summary);
+            // 重扫/清理完成后重置列表多选状态
+            selectedCleanItems = {};
+            selectedItemMap = {};
+            updateCleanSelectedBtn();
             renderGroups(currentGroups);
             updateStatusByData(res.data.summary);
             $('#scanTime').text('上次扫描：' + new Date().toLocaleString());
@@ -1322,8 +1440,17 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             ops += '<button class="btn-clean clean-btn" data-dir="' + item.dir + '" data-protected="' + (item.protected ? 1 : 0) + '" ' + (item.protected ? 'disabled' : '') + '><i class="fa fa-trash"></i> 清理</button>';
         }
 
+        // 是否可勾选清理：存在、非受保护、且非未声明目录
+        var canSelect = !!item.exists && !item.protected && group.app_status !== 'unmanaged';
+        if(canSelect && item.dir){ selectedItemMap[item.dir] = item; }
+
         var html = '';
         html += '<div class="clean-item">';
+        html += '<label class="clean-item-check' + (canSelect ? '' : ' disabled') + '" title="' + (canSelect ? '勾选后可在顶部清理选中中一并清理' : '该项不可选择清理') + '">';
+        html += '<input type="checkbox" class="clean-select-cb" data-dir="' + esc(item.dir) + '"'
+            + ' ' + (canSelect ? '' : 'disabled')
+            + ' ' + (canSelect && selectedCleanItems[item.dir] ? 'checked' : '') + '>';
+        html += '</label>';
         html += '<div class="clean-item-info">';
         html += '<div class="clean-item-title">' + (item.name || item.dir) + '</div>';
         html += '<div class="clean-item-path">' + item.dir + '</div>';
@@ -1413,6 +1540,10 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
     var currentPreviewData = null;
     // 当前预览弹窗已勾选文件路径集合（数据驱动选择，避免依赖懒渲染 DOM 的 checkbox 状态）
     var previewSelection = null;
+
+    // 清理项列表多选：dir -> item 完整数据（用于清理选中）/ dir -> true 表示已勾选
+    var selectedItemMap = {};
+    var selectedCleanItems = {};
 
     // ---------- 文件预览树 ----------
     function esc(s){
@@ -1711,80 +1842,233 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         });
     });
 
-    // 快速清理：扫描 → 逐项预览 → 仅删除按策略判定的可清理文件
-    function runQuickClean(){
-        var load = layer.load(1, {shade: [0.3, '#000'], shadeClose: 0});
-        var stat = { dirs: 0, deleted: 0, freed: 0, failures: 0 };
+    // ---- 清理项列表多选：勾选维护 + 「清理选中」按钮 ----
+    function updateCleanSelectedBtn(){
+        if(!window.hasPermission || !window.hasPermission('cmspro.cleaner.clean')){ $('#cleanSelectedBtn').hide(); return; }
+        var n = 0;
+        for(var d in selectedCleanItems){ if(selectedCleanItems[d]) n++; }
+        var $btn = $('#cleanSelectedBtn');
+        $btn.find('.count').text(n);
+        if(n > 0){ $btn.show(); } else { $btn.hide(); }
+    }
+    // 勾选/取消勾选清理项（事件委托，应对过滤/重扫后的重渲染）
+    $(document).on('change', '.clean-select-cb', function(){
+        if(this.disabled){ this.checked = false; return; }
+        var dir = $(this).data('dir');
+        if(this.checked){ selectedCleanItems[dir] = true; }
+        else { delete selectedCleanItems[dir]; }
+        updateCleanSelectedBtn();
+    });
+    $('#cleanSelectedBtn').on('click', function(){
+        if(!needPerm('cmspro.cleaner.clean')) return;
+        var items = [];
+        for(var dir in selectedCleanItems){
+            if(selectedCleanItems[dir] && selectedItemMap[dir]) items.push(selectedItemMap[dir]);
+        }
+        if(!items.length){ layer.msg('请先勾选需要清理的清理项', {icon: 0}); return; }
+        layer.confirm('确认清理选中的 <b>' + items.length + '</b> 个清理项吗？<br>将删除各目录下按策略判定的可清理文件，此操作不可恢复。', {
+            icon: 3,
+            title: '清理选中确认',
+            btn: ['确认清理', '取消'],
+            btnAlign: 'r',
+            shade: [0.5, '#000'],
+            shadeClose: 0,
+            closeBtn: 1
+        }, function(ci){
+            layer.close(ci);
+            runBatchClean(items, '清理选中');
+        });
+    });
 
+    // ---- 快速清理：扫描 → 收集按策略自动清理项 → 交予批量执行器 ----
+    function runQuickClean(){
+        var loadTmp = layer.load(1, {shade: [0.3, '#000'], shadeClose: 0});
         $.post(apiBase + '/scan', function(res){
+            layer.close(loadTmp);
             if(res.code !== 0){
-                layer.close(load);
                 layer.msg(res.message || '扫描失败', {icon: 2});
                 return;
             }
             // 仅收集按策略自动清理的项（排除人工/受保护及敏感的系统目录）
-            var tasks = [];
+            var quickTasks = [];
             res.data.groups.forEach(function(g){
                 g.items.forEach(function(item){
                     if(item.exists && !item.protected && item.strategy !== 'protected'
                         && (item.strategy === 'ttl' || item.strategy === 'keep_latest')
                         && item.cleanable !== false){
-                        tasks.push(item);
+                        quickTasks.push(item);
                     }
                 });
             });
-            if(!tasks.length){
-                layer.close(load);
+            if(!quickTasks.length){
                 layer.msg('没有可自动快速清理的文件', {icon: 6});
                 return;
             }
-            next(0);
-
-            function next(i){
-                if(i >= tasks.length){ finish(); return; }
-                previewAndClean(tasks[i], function(){ next(i + 1); });
-            }
-            function previewAndClean(item, cb){
-                $.post(apiBase + '/preview', {
-                    app_name: item.app_name || '', key: item.key || '', name: item.name || '', dir: item.dir,
-                    type: item.type || 'other', description: item.description || '', cleanable: item.cleanable ? 1 : 0,
-                    strategy: item.strategy || 'manual', keep: item.keep || 0, ttl_days: item.ttl_days || 0,
-                    pattern: item.pattern || [], protected: item.protected ? 1 : 0,
-                    path: item.path || ''
-                }, function(res){
-                    if(res.code === 0){
-                        var paths = (res.data.candidates || [])
-                            .filter(function(c){ return c.cleanable; })
-                            .map(function(c){ return c.path; });
-                        if(paths.length){
-                            doCleanItem(item, paths, cb);
-                        } else { cb(); }
-                    } else { cb(); }
-                }).fail(function(){ stat.failures++; cb(); });
-            }
-            function doCleanItem(item, paths, cb){
-                $.post(apiBase + '/clean', {
-                    paths: paths, dir: item.dir,
-                    app_name: item.app_name || '', key: item.key || '', name: item.name || '',
-                    type: item.type || 'other', description: item.description || '', cleanable: item.cleanable ? 1 : 0,
-                    strategy: item.strategy || 'manual', keep: item.keep || 0, ttl_days: item.ttl_days || 0,
-                    pattern: item.pattern || [], protected: item.protected ? 1 : 0
-                }, function(res){
-                    if(res.code === 0){
-                        stat.dirs++; stat.deleted += (res.data.deleted || 0); stat.freed += (res.data.freed || 0);
-                    } else { stat.failures++; }
-                    cb();
-                }).fail(function(){ stat.failures++; cb(); });
-            }
-            function finish(){
-                layer.close(load);
-                layer.msg('快速清理完成：清理 ' + stat.dirs + ' 个目录，删除 ' + stat.deleted + ' 个文件，释放 ' + formatBytes(stat.freed) + (stat.failures ? '，失败 ' + stat.failures + ' 项' : ''), {icon: stat.failures ? 0 : 1, time: 3500});
-                doScan();
-            }
+            runBatchClean(quickTasks, '快速清理');
         }).fail(function(){
-            layer.close(load);
+            layer.close(loadTmp);
             layer.msg('扫描请求失败，请检查网络', {icon: 2});
         });
+    }
+
+    // 组装流水线（preview/clean）公共请求载荷
+    function rfPayload(item, extra){
+        return $.extend({
+            app_name: item.app_name || '',
+            key: item.key || '',
+            name: item.name || '',
+            dir: item.dir,
+            type: item.type || 'other',
+            description: item.description || '',
+            cleanable: item.cleanable ? 1 : 0,
+            strategy: item.strategy || 'manual',
+            keep: item.keep || 0,
+            ttl_days: item.ttl_days || 0,
+            pattern: item.pattern || [],
+            protected: item.protected ? 1 : 0
+        }, extra || {});
+    }
+
+    // 进度弹窗当前句柄
+    var qcEl = null;
+    // 打开批量清理进度弹窗（进度条 + 实时文件日志）
+    function openCleanProgressPanel(title){
+        var html = '<div class="qc-panel">'
+            + '<div class="qc-head"><i class="fa fa-refresh fa-spin"></i> <span id="qcStat">正在分析清理项...</span></div>'
+            + '<div class="qc-counts"><span id="qcDirCount">已处理 0 项</span><span id="qcFileCount">删除 0 个文件 · 释放 0 B</span></div>'
+            + '<div class="qc-bar"><i id="qcBarFill"></i></div>'
+            + '<div class="qc-log" id="qcLog"></div>'
+            + '</div>';
+        var index = layer.open({
+            type: 1,
+            title: '<i class="fa fa-trash"></i> ' + title,
+            area: ['720px', '460px'],
+            content: html,
+            shade: [0.5, '#000'],
+            shadeClose: 0,
+            closeBtn: 1,
+            skin: 'qc-dialog',
+            success: function(layero){
+                qcEl = {
+                    stat: layero.find('#qcStat'),
+                    dirCount: layero.find('#qcDirCount'),
+                    fileCount: layero.find('#qcFileCount'),
+                    barFill: layero.find('#qcBarFill'),
+                    log: layero.find('#qcLog')
+                };
+            }
+        });
+        return {
+            log: function(msg, type){
+                if(!qcEl || !qcEl.log) return;
+                var cls = type || 'info';
+                var icon = '<i class="fa fa-circle-o"></i>';
+                if(cls === 'done') icon = '<i class="fa fa-check-circle"></i>';
+                else if(cls === 'error') icon = '<i class="fa fa-times-circle"></i>';
+                else if(cls === 'warn') icon = '<i class="fa fa-exclamation-triangle"></i>';
+                else if(cls === 'analyze') icon = '<i class="fa fa-search"></i>';
+                else if(cls === 'dir') icon = '<i class="fa fa-folder-open-o"></i>';
+                else if(cls === 'file') icon = '<i class="fa fa-trash-o"></i>';
+                var line = $('<div class="qc-log-line"></div>').html(icon + '<span class="qc-log-text">' + esc(msg) + '</span>');
+                qcEl.log.append(line);
+                qcEl.log.scrollTop(qcEl.log[0].scrollHeight);
+            },
+            setStat: function(t){ if(qcEl && qcEl.stat) qcEl.stat.text(t); },
+            setDir: function(cur, total){ if(qcEl && qcEl.dirCount) qcEl.dirCount.text('已处理 ' + cur + ' / ' + total + ' 项'); },
+            setFile: function(deleted, freed, total){
+                if(!qcEl) return;
+                if(qcEl.fileCount) qcEl.fileCount.text('删除 ' + deleted + ' 个文件 · 释放 ' + formatBytes(freed));
+                var pct = total > 0 ? Math.min(100, Math.round((deleted / total) * 100)) : 0;
+                if(qcEl.barFill) qcEl.barFill.css('width', pct + '%');
+                if(qcEl.log) qcEl.log.scrollTop(qcEl.log[0].scrollHeight);
+            },
+            done: function(msg){
+                setTimeout(function(){
+                    layer.close(index);
+                    layer.msg(msg, {icon: 1, time: 3500});
+                }, 400);
+            }
+        };
+    }
+
+    // 通用批量清理执行器（快速清理 / 清理选中共用）：
+    // 阶段一顺序 preview 收集可清理文件；阶段二逐个 clean，实时刷新进度与文件日志
+    function runBatchClean(tasks, title){
+        tasks = tasks || [];
+        if(!tasks.length){
+            layer.msg('没有可清理的项', {icon: 6});
+            return;
+        }
+        var panel = openCleanProgressPanel(title);
+        var stat = { dirs: 0, deleted: 0, freed: 0, failures: 0 };
+        var jobs = [];
+        var totalFiles = 0;
+
+        panel.log('开始分析 ' + tasks.length + ' 个清理项...', 'info');
+        analyze(0);
+
+        function analyze(i){
+            if(i >= tasks.length){
+                if(!jobs.length){
+                    panel.log('未发现可清理的文件', 'warn');
+                    finish();
+                    return;
+                }
+                panel.log('分析完成，共 ' + totalFiles + ' 个可清理文件，开始执行清理...', 'info');
+                panel.setStat('正在清理...');
+                exec(0);
+                return;
+            }
+            var item = tasks[i];
+            panel.log('分析：' + (item.name || item.dir), 'analyze');
+            panel.setDir(i + 1, tasks.length);
+            $.post(apiBase + '/preview', rfPayload(item, { path: item.path || '' }), function(res){
+                if(res.code === 0){
+                    var paths = (res.data.candidates || [])
+                        .filter(function(c){ return c.cleanable; })
+                        .map(function(c){ return c.path; });
+                    if(paths.length){
+                        jobs.push({ item: item, paths: paths });
+                        totalFiles += paths.length;
+                    }
+                }
+                analyze(i + 1);
+            }).fail(function(){ analyze(i + 1); });
+        }
+
+        function exec(j){
+            if(j >= jobs.length){ finish(); return; }
+            var job = jobs[j];
+            panel.log('清理目录：' + (job.item.name || job.item.dir), 'dir');
+            $.post(apiBase + '/clean', rfPayload(job.item, { paths: job.paths }), function(res){
+                if(res.code === 0){
+                    stat.dirs++;
+                    var d = res.data.deleted || 0;
+                    var f = res.data.freed || 0;
+                    stat.deleted += d;
+                    stat.freed += f;
+                    // 逐文件日志（最多展示实际删除数量的路径）
+                    (job.paths || []).slice(0, d || job.paths.length).forEach(function(p){
+                        panel.log('已清理：' + p, 'file');
+                    });
+                    panel.setFile(stat.deleted, stat.freed, totalFiles);
+                } else {
+                    stat.failures++;
+                    panel.log('清理失败：' + (res.message || job.item.dir), 'error');
+                }
+                exec(j + 1);
+            }).fail(function(){
+                stat.failures++;
+                panel.log('清理请求失败：' + (job.item.name || job.item.dir), 'error');
+                exec(j + 1);
+            });
+        }
+
+        function finish(){
+            panel.log('完成：处理 ' + stat.dirs + ' 个目录，删除 ' + stat.deleted + ' 个文件，释放 ' + formatBytes(stat.freed) + (stat.failures ? '，失败 ' + stat.failures + ' 项' : ''), 'done');
+            panel.done('清理完成：处理 ' + stat.dirs + ' 个目录，删除 ' + stat.deleted + ' 个文件，释放 ' + formatBytes(stat.freed) + (stat.failures ? '，失败 ' + stat.failures + ' 项' : ''));
+            doScan();
+        }
     }
 });
 </script>
