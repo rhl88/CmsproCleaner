@@ -525,6 +525,7 @@ class CleanerService
     {
         $files = [];
         $pattern = array_filter($pattern, fn ($p) => trim((string) $p) !== '');
+        $dir = rtrim($dir, '/\\');
 
         $iterator = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)
@@ -544,8 +545,16 @@ class CleanerService
                 $files[] = $abs;
                 continue;
             }
+            // 相对 dir 的路径（统一为 '/'），用于匹配含目录分隔符的模式
+            $rel = ltrim(str_replace('\\', '/', substr($abs, strlen($dir))), '/');
             foreach ($pattern as $p) {
-                if (fnmatch($p, $name)) {
+                $p = trim((string) $p);
+                if ($p === '') {
+                    continue;
+                }
+                // 含目录分隔符的模式按相对路径匹配，否则按文件名匹配（兼容两种声明方式）
+                $target = (strpos($p, '/') !== false || strpos($p, '\\') !== false) ? $rel : $name;
+                if (fnmatch($p, $target)) {
                     $files[] = $abs;
                     break;
                 }

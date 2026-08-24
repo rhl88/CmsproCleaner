@@ -37,6 +37,20 @@
         #previewTable{margin-top:5px;}
         #previewSummary{margin:10px 0;font-size:13px;color:#475569;}
         #previewSummary b{color:#dc2626;}
+.cleaner-tree{list-style:none;margin:0;padding:0;}
+.ct-dir>.ct-children>.cleaner-tree{margin-left:18px;border-left:1px dashed #e2e8f0;padding-left:8px;}
+.ct-row{display:flex;align-items:center;line-height:26px;cursor:pointer;border-radius:3px;}
+.ct-row:hover{background:#f8fafc;}
+.ct-tw{width:14px;height:14px;flex:none;position:relative;margin-right:4px;display:inline-block;}
+.ct-tw:after{content:'';position:absolute;left:4px;top:5px;width:0;height:0;border-left:5px solid #64748b;border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform .15s;}
+.ct-tw[data-exp="1"]:after{transform:rotate(90deg);}
+.ct-label{display:flex;align-items:center;font-size:13px;color:#334155;cursor:pointer;flex:1;overflow:hidden;white-space:nowrap;}
+.ct-label input{margin:0 6px 0 2px;}
+.ct-name{color:#334155;}
+.ct-file .ct-name{color:#64748b;font-weight:normal;}
+.ct-meta{color:#94a3b8;font-size:12px;margin-left:12px;font-weight:normal;}
+.ct-badge{display:inline-block;min-width:16px;padding:0 4px;font-size:11px;line-height:16px;text-align:center;border-radius:8px;color:#fff;background:#f97316;margin-left:6px;font-weight:normal;}
+.ct-children{display:none;}
     </style>
 </head>
 <body>
@@ -306,6 +320,82 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
 
     var currentPreviewData = null;
 
+    // ---------- 文件预览树（多级目录） ----------
+    function esc(s){
+        return String(s==null?'':s).replace(/[&<>"']/g, function(m){
+            return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];
+        });
+    }
+    // 将显示路径按 / 或 \ 切成段（去掉开头的 ...\）
+    function splitPath(p){
+        return String(p||'').replace(/^\s*\.\.\.[\\\/]*/,'').replace(/^[\\\/]+/,'').split(/[\\\/]+/).filter(function(s){ return s; });
+    }
+    // 候选文件 -> 树根节点数组（目录在前、文件在后，同层按名称排序）
+    function buildFileTree(cands){
+        var root = { name:'', isDir:true, children:{} };
+        cands.forEach(function(c){
+            var segs = splitPath(c.display_path);
+            var cur = root, rel = [];
+            segs.forEach(function(seg, idx){
+                var isLast = idx === segs.length-1;
+                rel = rel.concat(seg);
+                if(!cur.children[seg]){
+                    cur.children[seg] = { name: seg, isDir: !isLast, rel: rel.slice(), children:{}, file: isLast ? c : null, subtreeCleanable:0, subtreeTotal:0 };
+                } else if(isLast){
+                    cur.children[seg].file = c;
+                }
+                cur = cur.children[seg];
+            });
+        });
+        function finalize(node, out){
+            if(!node.isDir){
+                node.subtreeCleanable = (node.file && node.file.cleanable) ? 1 : 0;
+                node.subtreeTotal = 1;
+                if(out && out !== node){ out.push(node); }
+                return;
+            }
+            var arr = Object.keys(node.children).map(function(k){ return node.children[k]; });
+            arr.forEach(function(c){ finalize(c, c); });
+            arr.sort(function(a,b){
+                if(a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+                return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+            });
+            var sc = 0, st = 0;
+            arr.forEach(function(c){
+                sc += c.subtreeCleanable;
+                st += c.subtreeTotal;
+            });
+            node.childrenArr = arr;
+            node.subtreeCleanable = sc;
+            node.subtreeTotal = st;
+            if(out && out !== node){ out.push(node); }
+        }
+        var outArr = [];
+        finalize(root, outArr);
+        return root.childrenArr;
+    }
+    function renderTreeNode(n){
+        var out = '';
+        if(n.isDir){
+            var can = n.subtreeCleanable;
+            out += '<li class="ct-dir"><div class="ct-row">';
+            out += '<span class="ct-tw" data-exp="0"></span>';
+            out += '<label class="ct-label"><input type="checkbox" class="ct-dir-cb" ' + (can>0?'':'disabled') + '> <span class="ct-name">' + esc(n.name) + '</span>' + (can>0 ? ' <span class="ct-badge">' + can + '</span>' : '') + '</label>';
+            out += '</div><div class="ct-children"><ul class="cleaner-tree">';
+            (n.childrenArr||[]).forEach(function(c){ out += renderTreeNode(c); });
+            out += '</ul></div></li>';
+        } else {
+            var f = n.file, can = !!(f && f.cleanable);
+            out += '<li class="ct-file"><div class="ct-row">';
+            out += '<label class="ct-label"><input type="checkbox" class="cleaner-file-cb" value="' + esc(f.path) + '" data-path="' + esc(f.path) + '" ' + (can?'checked':'') + ' ' + (can?'':'disabled') + '> <span class="ct-name">' + esc(n.name) + '</span> <span class="ct-meta">' + esc(f.size_human||'') + '</span> <span class="ct-meta">' + esc(f.mtime_text||'') + '</span></label>';
+            out += '</div></li>';
+        }
+        return out;
+    }
+    function renderFileTree(nodes){
+        return '<ul class="cleaner-tree">' + (nodes||[]).map(function(n){ return renderTreeNode(n); }).join('') + '</ul>';
+    }
+
     function openPreviewDialog(data, doneCallback, dir){
         currentPreviewData = data;
         var candidates = data.candidates || [];
@@ -314,28 +404,14 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         var bodyHtml = '';
         bodyHtml += '<div style="max-height:60vh;overflow:auto;padding:0 10px;box-sizing:border-box;">';
         bodyHtml += '<div id="previewSummary">共扫描 <b>' + data.summary.total + '</b> 个文件，可清理 <b>' + data.summary.cleanable + '</b> 个（' + data.summary.cleanable_size_human + '）</div>';
-        bodyHtml += '<table class="layui-table" style="margin:0;">';
-        bodyHtml += '<thead><tr><th style="width:50px;">清理</th><th>文件路径</th><th style="width:100px;">大小</th><th style="width:150px;">修改时间</th><th>清理依据</th></tr></thead>';
-        bodyHtml += '<tbody>';
         if(!candidates.length){
-            bodyHtml += '<tr><td colspan="5" style="text-align:center;color:#999;">目录不存在或无文件可清理</td></tr>';
+            bodyHtml += '<div style="color:#999;padding:16px;text-align:center;">目录不存在或无文件可清理</div>';
         } else {
-            candidates.forEach(function(c){
-                var canClean = c.cleanable || false;
-                var checked = canClean ? 'checked' : '';
-                var disabledAttr = canClean ? '' : 'disabled';
-                bodyHtml += '<tr>';
-                bodyHtml += '<td><input type="checkbox" class="cleaner-file-cb" value="' + c.path.replace(/"/g, '&quot;') + '" data-path="' + c.path.replace(/"/g, '&quot;') + '" ' + checked + ' ' + disabledAttr + '></td>';
-                bodyHtml += '<td style="word-break:break-all;font-size:12px;font-family:Consolas,Monaco,monospace;">' + c.display_path + '</td>';
-                bodyHtml += '<td>' + c.size_human + '</td>';
-                bodyHtml += '<td>' + (c.mtime_text || '-') + '</td>';
-                bodyHtml += '<td>' + (c.reason || '-') + '</td>';
-                bodyHtml += '</tr>';
-            });
+            bodyHtml += '<div style="margin:6px 0 10px;font-size:12px;color:#94a3b8;"><button class="layui-btn layui-btn-xs" id="expandAllBtn" type="button"><i class="fa fa-plus-square-o"></i> 全部展开</button> <button class="layui-btn layui-btn-primary layui-btn-xs" id="collapseAllBtn" type="button"><i class="fa fa-minus-square-o"></i> 全部折叠</button><span style="margin-left:8px;">点击节点名称展开/折叠子目录</span></div>';
+            bodyHtml += renderFileTree(buildFileTree(candidates));
         }
-        bodyHtml += '</tbody></table>';
         bodyHtml += '<div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;">';
-        bodyHtml += '<label style="font-size:13px;color:#475569;"><input type="checkbox" id="selectAllCb"> 全选可清理项</label>';
+        bodyHtml += '<label style="font-size:13px;color:#475569;cursor:pointer;"><input type="checkbox" id="selectAllCb"> 全选可清理项</label>';
         bodyHtml += '<button class="layui-btn layui-btn-danger" id="execCleanBtn" style="margin:0;" ' + (data.summary.cleanable > 0 ? '' : 'disabled') + '><i class="fa fa-trash"></i> 执行清理</button>';
         bodyHtml += '</div>';
         bodyHtml += '</div>';
@@ -349,6 +425,29 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             shadeClose: 0,
             closeBtn: 1,
             success: function(layero){
+                // 目录节点展开/折叠（点击箭头或目录名）
+                layero.find('.ct-dir').on('click', '.ct-tw, .ct-name', function(){
+                    var row = $(this).closest('.ct-dir');
+                    var children = row.children('.ct-children');
+                    var isOpen = children.is(':visible');
+                    children.toggle();
+                    row.find(':first-child > .ct-tw').attr('data-exp', isOpen ? '0' : '1');
+                });
+                // 勾选目录 -> 选中/取消该目录下所有可清理文件
+                layero.find('.ct-dir-cb').on('change', function(){
+                    var check = $(this).prop('checked');
+                    var scope = $(this).closest('.ct-dir').children('.ct-children');
+                    scope.find('.cleaner-file-cb:not([disabled])').prop('checked', check);
+                });
+                // 全部展开 / 全部折叠
+                layero.find('#expandAllBtn').on('click', function(){
+                    layero.find('.ct-children').show();
+                    layero.find('.ct-tw').attr('data-exp', '1');
+                });
+                layero.find('#collapseAllBtn').on('click', function(){
+                    layero.find('.ct-children').hide();
+                    layero.find('.ct-tw').attr('data-exp', '0');
+                });
                 // 全选/取消
                 layero.find('#selectAllCb').on('change', function(){
                     var check = $(this).prop('checked');

@@ -158,6 +158,31 @@ class CleanerServiceTest extends TestCase
         }
     }
 
+    public function test_collectFiles匹配子目录pattern(): void
+    {
+        $base = storage_path('app/cleaner_sub_' . uniqid());
+        File::makeDirectory($base . '/sub', 0755, true);
+        file_put_contents($base . '/a.txt', 'a');
+        file_put_contents($base . '/sub/b.txt', 'b');
+
+        try {
+            $rf = [
+                'dir' => $base,
+                'strategy' => 'manual',
+                'keep' => 0,
+                'ttl_days' => 0,
+                'pattern' => ['sub/*.txt'],
+                'protected' => false,
+            ];
+            $c = $this->service->computeCandidates($base, $rf);
+            $names = array_map(fn ($x) => basename($x['path']), $c);
+            // 仅子目录 sub/b.txt 命中，顶层 a.txt 不匹配
+            $this->assertSame(['b.txt'], $names);
+        } finally {
+            File::deleteDirectory($base);
+        }
+    }
+
     public function test_scanAll仅返回含有runtime_files声明的应用(): void
     {
         // 使用真实应用清单扫描：只要不抛异常且返回数组即可
