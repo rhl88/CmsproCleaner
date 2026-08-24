@@ -19,6 +19,7 @@
             "icon": "fa fa-trash",
             "path": "/admin/cmspro/cleaner",
             "code": "admin_cmspro_cleaner",
+            "parent": 15,
             "order": 95
         }
     ],
