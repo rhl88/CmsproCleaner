@@ -536,6 +536,10 @@
             object-fit: cover;
             border-radius: 10px;
         }
+        /* SVG/PNG 图标多为透明背景，底色改用白色以保证图标清晰 */
+        .app-icon img.light-bg {
+            background: #fff;
+        }
         .app-meta h3 {
             font-size: 15px;
             font-weight: 600;
@@ -1189,10 +1193,14 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         return true;
     }
 
-    // 渲染应用图标：优先使用 icon_url 图片，其次用字体图标
+    // 渲染应用图标：优先使用 icon_url 图片，其次用字体图标；SVG/PNG 格式图标底色用白色
     function renderAppIcon(icon, iconUrl) {
+        // 判断图标地址是否为 SVG/PNG（允许携带 ?查询参数 或 #锚点）
+        var isLight = function (src) {
+            return /\.(svg|png)([?#].*)?$/i.test(src || '');
+        };
         if (iconUrl) {
-            return '<img src="' + iconUrl + '" onerror="this.style.display=\'none\';this.parentNode.innerHTML=\'<i class=\\\'fa fa-puzzle-piece\\\'></i>\';">';
+            return '<img' + (isLight(iconUrl) ? ' class="light-bg"' : '') + ' src="' + iconUrl + '" onerror="this.style.display=\'none\';this.parentNode.innerHTML=\'<i class=\\\'fa fa-puzzle-piece\\\'></i>\';">';
         }
         if (!icon) {
             return '<i class="fa fa-puzzle-piece"></i>';
@@ -1200,7 +1208,7 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         if (/^(fa |layui-icon)/.test(icon)) {
             return '<i class="' + icon + '"></i>';
         }
-        return '<img src="' + icon + '" onerror="this.style.display=\'none\';this.parentNode.innerHTML=\'<i class=\\\'fa fa-puzzle-piece\\\'></i>\';">';
+        return '<img' + (isLight(icon) ? ' class="light-bg"' : '') + ' src="' + icon + '" onerror="this.style.display=\'none\';this.parentNode.innerHTML=\'<i class=\\\'fa fa-puzzle-piece\\\'></i>\';">';
     }
 
     // 页面加载即扫描
