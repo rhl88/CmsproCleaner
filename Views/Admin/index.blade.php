@@ -409,76 +409,296 @@
             accent-color: #4f46e5;
         }
 
-        /* 批量清理进度弹窗 */
-        .qc-panel {
-            padding: 8px 4px 0;
-        }
-        .qc-head {
+        /* ===== 清理流程：扫描进度 / 二次确认 / 批量清理进度 ===== */
+        @keyframes qc-spin { to { transform: rotate(360deg); } }
+
+        .qc-stage, .qc-confirm, .qc-run {
+            position: fixed;
+            inset: 0;
+            z-index: 19910000;
             display: flex;
             align-items: center;
-            gap: 8px;
-            font-size: 13px;
-            color: #4b5563;
-            padding-bottom: 8px;
+            justify-content: center;
+            padding: 24px;
+            background: rgba(15, 23, 42, .45);
+            -webkit-backdrop-filter: blur(6px);
+            backdrop-filter: blur(6px);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity .2s ease, visibility .2s;
         }
-        .qc-head i {
-            color: #4f46e5;
+        .qc-confirm { z-index: 19920000; background: rgba(15, 23, 42, .5); }
+        .qc-stage.is-open, .qc-confirm.is-open, .qc-run.is-open { opacity: 1; visibility: visible; }
+
+        /* 扫描进度卡 */
+        .qc-stage__card {
+            width: 100%;
+            max-width: 380px;
+            padding: 26px 24px 22px;
+            border-radius: 18px;
+            background: #fff;
+            box-shadow: 0 30px 70px -30px rgba(15, 23, 42, .55);
+            text-align: center;
+            transform: translateY(10px) scale(.98);
+            transition: transform .26s cubic-bezier(.22, .61, .36, 1);
         }
-        .qc-counts {
+        .qc-stage.is-open .qc-stage__card { transform: none; }
+        .qc-stage__ico {
+            position: relative;
+            width: 52px;
+            height: 52px;
+            margin: 0 auto 16px;
             display: flex;
-            justify-content: space-between;
-            gap: 12px;
-            font-size: 12px;
-            color: #6b7280;
-            padding-bottom: 8px;
-            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #eef2ff, #e0e7ff);
+            color: #4f46e5;
+            font-size: 21px;
         }
-        .qc-bar {
-            height: 8px;
-            background: #eef0f4;
-            border-radius: 4px;
-            overflow: hidden;
-            margin-bottom: 10px;
+        .qc-stage__ico::after {
+            content: "";
+            position: absolute;
+            inset: -5px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(79, 70, 229, .16);
+            border-top-color: #4f46e5;
+            animation: qc-spin 1s linear infinite;
         }
-        .qc-bar i {
+        .qc-stage.is-done .qc-stage__ico { background: linear-gradient(135deg, #ecfdf5, #d1fae5); color: #059669; }
+        .qc-stage.is-fail .qc-stage__ico { background: linear-gradient(135deg, #fef2f2, #fee2e2); color: #dc2626; }
+        .qc-stage.is-done .qc-stage__ico::after,
+        .qc-stage.is-fail .qc-stage__ico::after { display: none; }
+        .qc-stage__title { font-size: 15px; font-weight: 600; color: #111827; letter-spacing: -.01em; }
+        .qc-stage__sub { margin-top: 5px; min-height: 18px; font-size: 12px; line-height: 1.6; color: #6b7280; }
+        .qc-stage__bar { height: 6px; margin-top: 16px; border-radius: 99px; background: #eef2f7; overflow: hidden; }
+        .qc-stage__bar i {
             display: block;
             height: 100%;
-            width: 0%;
-            background: linear-gradient(90deg, #4f46e5, #7c3aed);
-            border-radius: 4px;
-            transition: width .25s ease;
+            width: 0;
+            border-radius: 99px;
+            background: linear-gradient(90deg, #818cf8, #4f46e5);
+            transition: width .35s cubic-bezier(.22, .61, .36, 1);
         }
-        .qc-log {
-            height: 300px;
-            overflow-y: auto;
-            background: #f9fafb;
-            border: 1px solid #eef0f4;
-            border-radius: 8px;
-            padding: 8px 10px;
-            font-family: Consolas, Monaco, monospace;
-            font-size: 12px;
-            line-height: 1.8;
+        .qc-stage__pct { margin-top: 7px; font-size: 11px; color: #9ca3af; font-variant-numeric: tabular-nums; }
+
+        /* 二次确认弹窗 */
+        .qc-confirm__card {
+            width: 100%;
+            max-width: 440px;
+            overflow: hidden;
+            border-radius: 20px;
+            background: #fff;
+            box-shadow: 0 40px 90px -40px rgba(15, 23, 42, .6);
+            transform: translateY(12px) scale(.98);
+            transition: transform .26s cubic-bezier(.22, .61, .36, 1);
         }
-        .qc-log-line {
+        .qc-confirm.is-open .qc-confirm__card { transform: none; }
+        .qc-confirm__head { display: flex; align-items: center; gap: 12px; padding: 20px 22px 16px; }
+        .qc-confirm__ico {
+            width: 40px;
+            height: 40px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+            font-size: 17px;
+            box-shadow: 0 10px 20px -12px rgba(102, 126, 234, .95);
+        }
+        .qc-confirm__title b { display: block; font-size: 16px; font-weight: 600; color: #111827; letter-spacing: -.01em; }
+        .qc-confirm__title span { display: block; margin-top: 2px; font-size: 11.5px; color: #6b7280; }
+        .qc-confirm__stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            margin: 0 22px;
+            padding: 12px 0;
+            border-top: 1px solid #f1f5f9;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .qc-confirm__stats div { position: relative; min-width: 0; padding: 0 12px; }
+        .qc-confirm__stats div:first-child { padding-left: 0; }
+        .qc-confirm__stats div + div { border-left: 1px solid #f1f5f9; }
+        .qc-confirm__stats span { display: block; font-size: 10.5px; color: #9ca3af; }
+        .qc-confirm__stats b {
+            display: block;
+            margin-top: 3px;
+            font-size: 15px;
+            font-weight: 600;
+            color: #111827;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .qc-confirm__stats b.is-accent { color: #4f46e5; }
+        .qc-confirm__list { list-style: none; margin: 14px 22px 0; padding: 0; display: grid; gap: 8px; }
+        .qc-confirm__list li { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; line-height: 1.6; color: #4b5563; }
+        .qc-confirm__list li b { color: #1f2937; font-weight: 600; }
+        .qc-confirm__list i {
+            width: 16px;
+            height: 16px;
+            margin-top: 2px;
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            font-size: 8px;
+        }
+        .qc-confirm__list li.is-yes i { background: #ecfdf5; color: #059669; }
+        .qc-confirm__list li.is-no i { background: #f3f4f6; color: #9ca3af; }
+        .qc-confirm__note {
             display: flex;
             align-items: flex-start;
-            gap: 6px;
+            gap: 8px;
+            margin: 14px 22px 0;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: #fffbeb;
+            color: #b45309;
+            font-size: 11.5px;
+            line-height: 1.6;
         }
-        .qc-log-line i {
-            width: 14px;
+        .qc-confirm__note i { margin-top: 2px; }
+        .qc-confirm__foot { display: flex; gap: 10px; padding: 18px 22px 20px; }
+        .qc-confirm__foot button {
+            flex: 1 1 0;
+            height: 40px;
+            border: 0;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color .16s, filter .16s, box-shadow .16s;
+        }
+        .qc-btn-cancel { background: #f3f4f6; color: #4b5563; }
+        .qc-btn-cancel:hover { background: #e9ecf1; }
+        .qc-btn-ok {
+            flex: 1.4 1 0;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+            box-shadow: 0 12px 22px -14px rgba(102, 126, 234, 1);
+        }
+        .qc-btn-ok:hover { filter: brightness(1.05); }
+        .qc-btn-ok.is-danger {
+            background: linear-gradient(135deg, #f97316, #ef4444);
+            box-shadow: 0 12px 22px -14px rgba(239, 68, 68, .95);
+        }
+        .qc-btn-ok:disabled { opacity: .72; cursor: default; }
+
+        /* 批量清理进度卡 */
+        .qc-run__card {
+            width: 100%;
+            max-width: 620px;
+            max-height: calc(100vh - 64px);
+            display: flex;
+            flex-direction: column;
+            padding: 20px 22px 18px;
+            border-radius: 20px;
+            background: #fff;
+            box-shadow: 0 40px 90px -40px rgba(15, 23, 42, .6);
+            transform: translateY(12px) scale(.98);
+            transition: transform .26s cubic-bezier(.22, .61, .36, 1);
+        }
+        .qc-run.is-open .qc-run__card { transform: none; }
+        .qc-run__head { display: flex; align-items: center; gap: 12px; }
+        .qc-run__ico {
+            position: relative;
+            width: 40px;
+            height: 40px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #eef2ff, #e0e7ff);
+            color: #4f46e5;
+            font-size: 17px;
+        }
+        .qc-run__ico::after {
+            content: "";
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(79, 70, 229, .16);
+            border-top-color: #4f46e5;
+            animation: qc-spin 1s linear infinite;
+        }
+        .qc-run.is-done .qc-run__ico { background: linear-gradient(135deg, #ecfdf5, #d1fae5); color: #059669; }
+        .qc-run.is-done .qc-run__ico::after { display: none; }
+        .qc-run__title { flex: 1; min-width: 0; }
+        .qc-run__title b { display: block; font-size: 15px; font-weight: 600; color: #111827; letter-spacing: -.01em; }
+        .qc-run__title span { display: block; margin-top: 2px; font-size: 11px; color: #9ca3af; }
+        .qc-run__pct {
+            flex: none;
+            font-size: 19px;
+            font-weight: 600;
+            color: #4f46e5;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -.02em;
+        }
+        .qc-run__stats {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr 1fr;
+            margin-top: 16px;
+            padding: 11px 0;
+            border-top: 1px solid #f1f5f9;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .qc-run__stats div { position: relative; min-width: 0; padding: 0 14px; }
+        .qc-run__stats div:first-child { padding-left: 0; }
+        .qc-run__stats div + div { border-left: 1px solid #f1f5f9; }
+        .qc-run__stats span { display: block; font-size: 10px; color: #9ca3af; }
+        .qc-run__stats b {
+            display: block;
             margin-top: 3px;
-            flex-shrink: 0;
+            font-size: 13px;
+            font-weight: 600;
+            color: #111827;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
-        .qc-log-line .qc-log-text {
-            color: #374151;
-            word-break: break-all;
+        .qc-run__bar { height: 6px; margin-top: 14px; border-radius: 99px; background: #eef2f7; overflow: hidden; }
+        .qc-run__bar i {
+            display: block;
+            height: 100%;
+            width: 0;
+            border-radius: 99px;
+            background: linear-gradient(90deg, #818cf8, #4f46e5);
+            transition: width .4s cubic-bezier(.22, .61, .36, 1);
         }
+        .qc-run__log {
+            margin-top: 12px;
+            padding: 9px 11px;
+            flex: 1;
+            min-height: 120px;
+            max-height: 236px;
+            overflow-y: auto;
+            border: 1px solid #eef1f5;
+            border-radius: 10px;
+            background: #fbfcfe;
+            font-family: Consolas, Monaco, monospace;
+            font-size: 11.5px;
+            line-height: 1.75;
+        }
+        .qc-run__log:empty { display: none; }
+        .qc-log-line { display: flex; align-items: flex-start; gap: 6px; }
+        .qc-log-line i { width: 13px; margin-top: 3px; flex-shrink: 0; font-size: 11px; }
+        .qc-log-line .qc-log-text { color: #4b5563; word-break: break-all; }
         .qc-log-line i.fa-check-circle { color: #16a34a; }
         .qc-log-line i.fa-times-circle { color: #dc2626; }
         .qc-log-line i.fa-exclamation-triangle { color: #d97706; }
-        .qc-log-line i.fa-search, .qc-log-line i.fa-folder-open-o { color: #4f46e5; }
-        .qc-log-line i.fa-trash-o { color: #dc2626; }
-        .qc-log-line i.fa-circle-o { color: #9ca3af; }
+        .qc-log-line i.fa-search, .qc-log-line i.fa-folder-open-o { color: #6366f1; }
+        .qc-log-line i.fa-trash-o { color: #ef4444; }
+        .qc-log-line i.fa-circle-o { color: #cbd5e1; }
+        .qc-run__foot { display: flex; justify-content: flex-end; margin-top: 14px; }
+        .qc-run__foot .qc-btn-cancel { padding: 0 18px; height: 36px; }
 
         /* 应用卡片列表 */
         .apps-grid {
@@ -1546,23 +1766,27 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             type: 'other', description: '', cleanable: true,
             strategy: 'manual', keep: 0, ttl_days: 0, pattern: [], protected: 0
         };
-        var load = layer.load(1, {shade: [0.3, '#000']});
+        var stage = openStageProgress('正在读取目录文件', dir);
         $.post(apiBase + '/preview', {
             app_name: rf.app_name, key: rf.key, name: rf.name, dir: rf.dir,
             type: rf.type, description: rf.description, cleanable: rf.cleanable ? 1 : 0,
             strategy: rf.strategy, keep: rf.keep, ttl_days: rf.ttl_days, pattern: rf.pattern, protected: rf.protected ? 1 : 0
         }, function(res){
-            layer.close(load);
             if(res.code !== 0){
-                layer.msg(res.message || '预览失败', {icon: 2});
+                stage.finish(false, res.message || '预览失败');
+                setTimeout(function(){ stage.close(); layer.msg(res.message || '预览失败', {icon: 2}); }, 800);
                 return;
             }
-            openPreviewDialog(res.data, function(paths){
-                executeClean(paths, rf);
-            }, dir);
+            stage.finish(true, '读取完成');
+            setTimeout(function(){
+                stage.close();
+                openPreviewDialog(res.data, function(paths){
+                    executeClean(paths, rf);
+                }, dir);
+            }, 220);
         }).fail(function(){
-            layer.close(load);
-            layer.msg('预览请求失败', {icon: 2});
+            stage.finish(false, '预览请求失败');
+            setTimeout(function(){ stage.close(); layer.msg('预览请求失败', {icon: 2}); }, 800);
         });
     });
 
@@ -1586,19 +1810,23 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         };
         var absPath = $this.data('path') || '';
         if(absPath){ rf.path = decodeURIComponent(absPath); }
-        var load = layer.load(1, {shade: [0.3, '#000']});
+        var stage = openStageProgress('正在读取目录文件', rf.name || rf.dir);
         $.post(apiBase + '/preview', rf, function(res){
-            layer.close(load);
             if(res.code !== 0){
-                layer.msg(res.message || '预览失败');
+                stage.finish(false, res.message || '预览失败');
+                setTimeout(function(){ stage.close(); layer.msg(res.message || '预览失败'); }, 800);
                 return;
             }
-            openPreviewDialog(res.data, function(paths){
-                executeClean(paths, rf);
-            }, rf.dir);
+            stage.finish(true, '读取完成');
+            setTimeout(function(){
+                stage.close();
+                openPreviewDialog(res.data, function(paths){
+                    executeClean(paths, rf);
+                }, rf.dir);
+            }, 220);
         }).fail(function(){
-            layer.close(load);
-            layer.msg('预览请求失败', {icon: 2});
+            stage.finish(false, '预览请求失败');
+            setTimeout(function(){ stage.close(); layer.msg('预览请求失败', {icon: 2}); }, 800);
         });
     });
 
@@ -1835,16 +2063,27 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
                         layer.msg('请勾选至少一个文件', {icon: 0});
                         return;
                     }
-                    layer.confirm('确认删除勾选的 <b>' + paths.length + '</b> 个文件吗？<br>此操作不可恢复。', {
-                        icon: 3,
-                        title: '清理确认',
-                        shade: [0.5, '#000'],
-                        shadeClose: 0,
-                        closeBtn: 1,
-                        btn: ['确认删除', '取消'],
-                        btnAlign: 'r'
-                    }, function(ci){
-                        layer.close(ci);
+                    var fileSize = 0;
+                    (data.candidates || []).forEach(function(c){
+                        if(c.path && previewSelection[c.path]){ fileSize += Number(c.size) || 0; }
+                    });
+                    openCleanConfirm({
+                        icon: 'fa-trash-o',
+                        title: '删除文件',
+                        subtitle: data.name || data.dir || '',
+                        stats: [
+                            { label: '文件数', value: paths.length + ' 个' },
+                            { label: '合计体积', value: formatBytes(fileSize), accent: true },
+                            { label: '目录', value: data.dir || '-' }
+                        ],
+                        notes: [
+                            { ok: true, text: '仅删除上方已勾选且可清理的文件' }
+                        ],
+                        warn: '删除后文件不可恢复，请确认无需保留。',
+                        confirmText: '确认删除',
+                        danger: true
+                    }).then(function(ok){
+                        if(!ok){ return; }
                         layer.close(layerIndex);
                         doneCallback(paths);
                     });
@@ -1854,7 +2093,7 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
     }
 
     function executeClean(paths, rf){
-        var load = layer.load(1, {shade: [0.3, '#000']});
+        var stage = openStageProgress('正在清理文件', '删除 ' + paths.length + ' 个文件，请稍候');
         $.post(apiBase + '/clean', {
             paths: paths,
             dir: rf.dir || '',
@@ -1870,17 +2109,20 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             pattern: rf.pattern || [],
             protected: rf.protected ? 1 : 0
         }, function(res){
-            layer.close(load);
             if(res.code !== 0){
-                layer.msg(res.message || '清理失败');
+                stage.finish(false, res.message || '清理失败');
+                setTimeout(function(){ stage.close(); layer.msg(res.message || '清理失败'); }, 900);
                 return;
             }
-            // 成功动画提示
-            layer.msg(res.message, {icon: 1, time: 2500});
-            doScan();
+            stage.finish(true, res.message || '清理完成');
+            setTimeout(function(){
+                stage.close();
+                layer.msg(res.message, {icon: 1, time: 2500});
+                doScan();
+            }, 700);
         }).fail(function(){
-            layer.close(load);
-            layer.msg('清理请求失败', {icon: 2});
+            stage.finish(false, '清理请求失败');
+            setTimeout(function(){ stage.close(); layer.msg('清理请求失败', {icon: 2}); }, 900);
         });
     }
 
@@ -1893,18 +2135,8 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
     if(!window.hasPermission || !window.hasPermission('cmspro.cleaner.clean')){ $('#quickCleanBtn').hide(); }
     $('#quickCleanBtn').on('click', function(){
         if(!needPerm('cmspro.cleaner.clean')) return;
-        layer.confirm('快速清理将自动清理各应用按策略（保留最近 N 个 / 按天数 TTL）判定过期、且未受保护的可清理文件。<br>人工清理、受保护项及敏感目录不会自动处理。是否继续？', {
-            icon: 3,
-            title: '快速清理确认',
-            btn: ['确认清理', '取消'],
-            btnAlign: 'r',
-            shade: [0.5, '#000'],
-            shadeClose: 0,
-            closeBtn: 1
-        }, function(index){
-            layer.close(index);
-            runQuickClean();
-        });
+        if($(this).data('busy')) return;
+        runQuickClean($(this));
     });
 
     // ---- 清理项列表多选：勾选维护 + 「清理选中」按钮 ----
@@ -1970,48 +2202,186 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             if(selectedCleanItems[dir] && selectedItemMap[dir]) items.push(selectedItemMap[dir]);
         }
         if(!items.length){ layer.msg('请先勾选需要清理的清理项', {icon: 0}); return; }
-        layer.confirm('确认清理选中的 <b>' + items.length + '</b> 个清理项吗？<br>将删除各目录下按策略判定的可清理文件，此操作不可恢复。', {
-            icon: 3,
-            title: '清理选中确认',
-            btn: ['确认清理', '取消'],
-            btnAlign: 'r',
-            shade: [0.5, '#000'],
-            shadeClose: 0,
-            closeBtn: 1
-        }, function(ci){
-            layer.close(ci);
-            runBatchClean(items, '清理选中');
+        var selSize = 0;
+        items.forEach(function(it){ selSize += Number(it.size) || 0; });
+        openCleanConfirm({
+            icon: 'fa-trash-o',
+            title: '清理选中项',
+            subtitle: '按各项目清理策略删除可清理文件',
+            stats: [
+                { label: '清理项', value: items.length + ' 项' },
+                { label: '涉及占用', value: formatBytes(selSize), accent: true },
+                { label: '处理方式', value: '按策略' }
+            ],
+            notes: [
+                { ok: true, text: '按每项的保留数量 / TTL 策略判定可删除文件' },
+                { ok: false, text: '受保护项与不可清理项会跳过' }
+            ],
+            warn: '清理后的文件不可恢复，请确认无需保留。',
+            confirmText: '确认清理',
+            danger: true
+        }).then(function(ok){
+            if(ok){ runBatchClean(items, '清理选中'); }
         });
     });
 
-    // ---- 快速清理：扫描 → 收集按策略自动清理项 → 交予批量执行器 ----
-    function runQuickClean(){
-        var loadTmp = layer.load(1, {shade: [0.3, '#000'], shadeClose: 0});
+    // ---- 轻量扫描进度卡：带进度条，替代 layui 的转圈 load ----
+    // 先插入再补 is-open，强制一次回流让遮罩淡入、卡片上浮的过渡真正播放
+    function qcMount(node){
+        $('body').append(node);
+        void node[0].offsetWidth;
+        node.addClass('is-open');
+    }
+
+    function openStageProgress(title, sub){
+        var node = $('<div class="qc-stage">'
+            + '<div class="qc-stage__card" role="status" aria-live="polite">'
+            + '<div class="qc-stage__ico"><i class="fa fa-search"></i></div>'
+            + '<div class="qc-stage__title"></div>'
+            + '<div class="qc-stage__sub"></div>'
+            + '<div class="qc-stage__bar"><i></i></div>'
+            + '<div class="qc-stage__pct">0%</div>'
+            + '</div></div>');
+        node.find('.qc-stage__title').text(title || '正在处理');
+        node.find('.qc-stage__sub').text(sub || '');
+        qcMount(node);
+
+        var bar = node.find('.qc-stage__bar i');
+        var pct = node.find('.qc-stage__pct');
+        var value = 0;
+        // 扫描是单次请求，进度条按缓动逼近 92%，完成时补到 100%
+        var timer = setInterval(function(){
+            value = Math.min(92, value + Math.max(1, Math.round((94 - value) * 0.12)));
+            bar.css('width', value + '%');
+            pct.text(value + '%');
+        }, 160);
+
+        return {
+            setSub: function(t){ node.find('.qc-stage__sub').text(t || ''); },
+            finish: function(ok, msg){
+                clearInterval(timer);
+                bar.css('width', '100%');
+                pct.text('100%');
+                node.toggleClass('is-done', !!ok).toggleClass('is-fail', !ok);
+                node.find('.qc-stage__ico').html('<i class="fa ' + (ok ? 'fa-check' : 'fa-times') + '"></i>');
+                if(msg){ node.find('.qc-stage__sub').text(msg); }
+            },
+            close: function(){
+                clearInterval(timer);
+                node.removeClass('is-open');
+                setTimeout(function(){ node.remove(); }, 220);
+            }
+        };
+    }
+
+    // ---- 统一二次确认弹窗（替代 layer.confirm，Promise 化） ----
+    function openCleanConfirm(opts){
+        opts = opts || {};
+        return new Promise(function(resolve){
+            var stats = (opts.stats || []).map(function(s){
+                return '<div><span>' + esc(s.label) + '</span><b class="' + (s.accent ? 'is-accent' : '')
+                    + '" title="' + esc(String(s.value)) + '">' + esc(String(s.value)) + '</b></div>';
+            }).join('');
+            var list = (opts.notes || []).map(function(n){
+                return '<li class="' + (n.ok ? 'is-yes' : 'is-no') + '"><i class="fa '
+                    + (n.ok ? 'fa-check' : 'fa-minus') + '"></i><span>' + n.text + '</span></li>';
+            }).join('');
+
+            var node = $('<div class="qc-confirm">'
+                + '<div class="qc-confirm__card" role="dialog" aria-modal="true">'
+                + '<div class="qc-confirm__head">'
+                + '<span class="qc-confirm__ico"><i class="fa ' + (opts.icon || 'fa-bolt') + '"></i></span>'
+                + '<div class="qc-confirm__title"><b></b><span></span></div>'
+                + '</div>'
+                + (stats ? '<div class="qc-confirm__stats">' + stats + '</div>' : '')
+                + (list ? '<ul class="qc-confirm__list">' + list + '</ul>' : '')
+                + (opts.warn ? '<div class="qc-confirm__note"><i class="fa fa-exclamation-triangle"></i><span></span></div>' : '')
+                + '<div class="qc-confirm__foot">'
+                + '<button type="button" class="qc-btn-cancel">取消</button>'
+                + '<button type="button" class="qc-btn-ok' + (opts.danger ? ' is-danger' : '') + '"></button>'
+                + '</div></div></div>');
+            node.find('.qc-confirm__title b').text(opts.title || '请确认');
+            node.find('.qc-confirm__title span').text(opts.subtitle || '');
+            node.find('.qc-btn-ok').text(opts.confirmText || '确认执行');
+            if(opts.warn){ node.find('.qc-confirm__note span').html(opts.warn); }
+            qcMount(node);
+
+            var settled = false;
+            function close(ok){
+                if(settled){ return; }
+                settled = true;
+                $(document).off('keydown.qcConfirm');
+                node.removeClass('is-open');
+                setTimeout(function(){ node.remove(); }, 240);
+                resolve(ok);
+            }
+            node.on('click', function(e){ if(e.target === node[0]){ close(false); } });
+            node.find('.qc-btn-cancel').on('click', function(){ close(false); });
+            node.find('.qc-btn-ok').on('click', function(){ close(true); });
+            $(document).on('keydown.qcConfirm', function(e){ if(e.key === 'Escape'){ close(false); } });
+            setTimeout(function(){ node.find('.qc-btn-ok').trigger('focus'); }, 60);
+        });
+    }
+
+    // ---- 快速清理：进度条扫描 → 数据化确认 → 批量执行 ----
+    function runQuickClean($btn){
+        $btn.data('busy', true).prop('disabled', true);
+        var stage = openStageProgress('正在扫描可清理项', '读取各应用运行时文件声明，请稍候');
         $.post(apiBase + '/scan', function(res){
-            layer.close(loadTmp);
             if(res.code !== 0){
-                layer.msg(res.message || '扫描失败', {icon: 2});
+                stage.finish(false, res.message || '扫描失败');
+                setTimeout(function(){ stage.close(); layer.msg(res.message || '扫描失败', {icon: 2}); }, 900);
+                $btn.data('busy', false).prop('disabled', false);
                 return;
             }
             // 仅收集按策略自动清理的项（排除人工/受保护及敏感的系统目录）
             var quickTasks = [];
-            res.data.groups.forEach(function(g){
-                g.items.forEach(function(item){
+            var quickApps = {};
+            var quickSize = 0;
+            (res.data.groups || []).forEach(function(g){
+                (g.items || []).forEach(function(item){
                     if(item.exists && !item.protected && item.strategy !== 'protected'
                         && (item.strategy === 'ttl' || item.strategy === 'keep_latest')
                         && item.cleanable !== false){
                         quickTasks.push(item);
+                        quickSize += Number(item.size) || 0;
+                        quickApps[g.app_name || g.app_id || g.app_dir || '-'] = true;
                     }
                 });
             });
-            if(!quickTasks.length){
-                layer.msg('没有可自动快速清理的文件', {icon: 6});
-                return;
-            }
-            runBatchClean(quickTasks, '快速清理');
+            stage.setSub('扫描完成，正在整理清理项…');
+            stage.finish(true, '扫描完成');
+            setTimeout(function(){
+                stage.close();
+                $btn.data('busy', false).prop('disabled', false);
+                if(!quickTasks.length){
+                    layer.msg('没有可自动快速清理的文件', {icon: 6});
+                    return;
+                }
+                openCleanConfirm({
+                    icon: 'fa-bolt',
+                    title: '快速清理',
+                    subtitle: '按策略自动清理过期文件',
+                    stats: [
+                        { label: '清理项', value: quickTasks.length + ' 项' },
+                        { label: '可清理占用', value: formatBytes(quickSize), accent: true },
+                        { label: '涉及应用', value: Object.keys(quickApps).length + ' 个' }
+                    ],
+                    notes: [
+                        { ok: true, text: '<b>保留最近 N 个</b>、<b>按天数 TTL</b> 判定为过期的文件' },
+                        { ok: false, text: '人工清理、受保护项与敏感系统目录不会被处理' }
+                    ],
+                    warn: '清理后的文件不可恢复，请确认这些文件无需保留。',
+                    confirmText: '开始清理',
+                    danger: true
+                }).then(function(ok){
+                    if(ok){ runBatchClean(quickTasks, '快速清理'); }
+                });
+            }, 420);
         }).fail(function(){
-            layer.close(loadTmp);
-            layer.msg('扫描请求失败，请检查网络', {icon: 2});
+            stage.finish(false, '扫描请求失败，请检查网络');
+            setTimeout(function(){ stage.close(); layer.msg('扫描请求失败，请检查网络', {icon: 2}); }, 900);
+            $btn.data('busy', false).prop('disabled', false);
         });
     }
 
@@ -2033,38 +2403,40 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         }, extra || {});
     }
 
-    // 进度弹窗当前句柄
-    var qcEl = null;
-    // 打开批量清理进度弹窗（进度条 + 实时文件日志）
+    // 打开批量清理进度卡（自绘浮层：进度条 + 统计 + 实时日志）
     function openCleanProgressPanel(title){
-        var html = '<div class="qc-panel">'
-            + '<div class="qc-head"><i class="fa fa-refresh fa-spin"></i> <span id="qcStat">正在分析清理项...</span></div>'
-            + '<div class="qc-counts"><span id="qcDirCount">已处理 0 项</span><span id="qcFileCount">删除 0 个文件 · 释放 0 B</span></div>'
-            + '<div class="qc-bar"><i id="qcBarFill"></i></div>'
-            + '<div class="qc-log" id="qcLog"></div>'
-            + '</div>';
-        var index = layer.open({
-            type: 1,
-            title: '<i class="fa fa-trash"></i> ' + title,
-            area: ['720px', '460px'],
-            content: html,
-            shade: [0.5, '#000'],
-            shadeClose: 0,
-            closeBtn: 1,
-            skin: 'qc-dialog',
-            success: function(layero){
-                qcEl = {
-                    stat: layero.find('#qcStat'),
-                    dirCount: layero.find('#qcDirCount'),
-                    fileCount: layero.find('#qcFileCount'),
-                    barFill: layero.find('#qcBarFill'),
-                    log: layero.find('#qcLog')
-                };
-            }
-        });
+        var node = $('<div class="qc-run">'
+            + '<div class="qc-run__card" role="dialog" aria-modal="true" aria-live="polite">'
+            + '<div class="qc-run__head">'
+            + '<span class="qc-run__ico"><i class="fa fa-trash-o"></i></span>'
+            + '<div class="qc-run__title"><b></b><span>请保持页面打开，清理完成前不要关闭</span></div>'
+            + '<span class="qc-run__pct">0%</span>'
+            + '</div>'
+            + '<div class="qc-run__stats">'
+            + '<div><span>进度</span><b class="qc-run__stat">正在分析清理项…</b></div>'
+            + '<div><span>已删除文件</span><b class="qc-run__files">0</b></div>'
+            + '<div><span>已释放</span><b class="qc-run__free">0 B</b></div>'
+            + '</div>'
+            + '<div class="qc-run__bar"><i></i></div>'
+            + '<div class="qc-run__log"></div>'
+            + '<div class="qc-run__foot"><button type="button" class="qc-btn-cancel qc-run__close" hidden>关闭</button></div>'
+            + '</div></div>');
+        node.find('.qc-run__title b').text(title || '正在清理');
+        qcMount(node);
+
+        var el = {
+            node: node,
+            barFill: node.find('.qc-run__bar i'),
+            pct: node.find('.qc-run__pct'),
+            stat: node.find('.qc-run__stat'),
+            files: node.find('.qc-run__files'),
+            free: node.find('.qc-run__free'),
+            log: node.find('.qc-run__log')
+        };
+        node.find('.qc-run__close').on('click', function(){ node.remove(); });
+
         return {
             log: function(msg, type){
-                if(!qcEl || !qcEl.log) return;
                 var cls = type || 'info';
                 var icon = '<i class="fa fa-circle-o"></i>';
                 if(cls === 'done') icon = '<i class="fa fa-check-circle"></i>';
@@ -2073,24 +2445,32 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
                 else if(cls === 'analyze') icon = '<i class="fa fa-search"></i>';
                 else if(cls === 'dir') icon = '<i class="fa fa-folder-open-o"></i>';
                 else if(cls === 'file') icon = '<i class="fa fa-trash-o"></i>';
-                var line = $('<div class="qc-log-line"></div>').html(icon + '<span class="qc-log-text">' + esc(msg) + '</span>');
-                qcEl.log.append(line);
-                qcEl.log.scrollTop(qcEl.log[0].scrollHeight);
+                el.log.append($('<div class="qc-log-line"></div>').html(icon + '<span class="qc-log-text">' + esc(msg) + '</span>'));
+                el.log.scrollTop(el.log[0].scrollHeight);
             },
-            setStat: function(t){ if(qcEl && qcEl.stat) qcEl.stat.text(t); },
-            setDir: function(cur, total){ if(qcEl && qcEl.dirCount) qcEl.dirCount.text('已处理 ' + cur + ' / ' + total + ' 项'); },
+            setStat: function(t){ el.stat.text(t); },
+            setDir: function(cur, total){ el.stat.text('已处理 ' + cur + ' / ' + total + ' 项'); },
             setFile: function(deleted, freed, total){
-                if(!qcEl) return;
-                if(qcEl.fileCount) qcEl.fileCount.text('删除 ' + deleted + ' 个文件 · 释放 ' + formatBytes(freed));
+                el.files.text(deleted + ' 个');
+                el.free.text(formatBytes(freed));
                 var pct = total > 0 ? Math.min(100, Math.round((deleted / total) * 100)) : 0;
-                if(qcEl.barFill) qcEl.barFill.css('width', pct + '%');
-                if(qcEl.log) qcEl.log.scrollTop(qcEl.log[0].scrollHeight);
+                el.barFill.css('width', pct + '%');
+                el.pct.text(pct + '%');
+                el.log.scrollTop(el.log[0].scrollHeight);
             },
-            done: function(msg){
+            done: function(msg, titleText, isSuccess){
+                el.barFill.css('width', '100%');
+                el.pct.text('100%');
+                node.addClass('is-done');
+                node.find('.qc-run__ico').html('<i class="fa ' + (isSuccess === false ? 'fa-info' : 'fa-check') + '"></i>');
+                node.find('.qc-run__title b').text(titleText || '清理完成');
+                node.find('.qc-run__title span').text('可关闭窗口或稍候自动收起');
+                el.stat.text(msg || '清理完成');
+                node.find('.qc-run__close').prop('hidden', false);
                 setTimeout(function(){
-                    layer.close(index);
-                    layer.msg(msg, {icon: 1, time: 3500});
-                }, 400);
+                    if(node.closest('body').length){ node.remove(); }
+                    layer.msg(msg, {icon: isSuccess === false ? 0 : 1, time: 3500});
+                }, 1400);
             }
         };
     }
@@ -2169,8 +2549,10 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         }
 
         function finish(){
-            panel.log('完成：处理 ' + stat.dirs + ' 个目录，删除 ' + stat.deleted + ' 个文件，释放 ' + formatBytes(stat.freed) + (stat.failures ? '，失败 ' + stat.failures + ' 项' : ''), 'done');
-            panel.done('清理完成：处理 ' + stat.dirs + ' 个目录，删除 ' + stat.deleted + ' 个文件，释放 ' + formatBytes(stat.freed) + (stat.failures ? '，失败 ' + stat.failures + ' 项' : ''));
+            var summary = '处理 ' + stat.dirs + ' 个目录，删除 ' + stat.deleted + ' 个文件，释放 ' + formatBytes(stat.freed) + (stat.failures ? '，失败 ' + stat.failures + ' 项' : '');
+            var empty = stat.dirs === 0 && stat.deleted === 0 && !stat.failures;
+            panel.log('完成：' + summary, 'done');
+            panel.done(empty ? '没有找到可清理的文件' : '清理完成：' + summary, empty ? '无可清理文件' : '清理完成', !empty);
             doScan();
         }
     }
