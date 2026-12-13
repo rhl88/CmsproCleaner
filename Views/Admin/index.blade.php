@@ -478,7 +478,7 @@
             width: 0;
             border-radius: 99px;
             background: linear-gradient(90deg, #818cf8, #4f46e5);
-            transition: width .35s cubic-bezier(.22, .61, .36, 1);
+            transition: width .16s linear;
         }
         .qc-stage__pct { margin-top: 7px; font-size: 11px; color: #9ca3af; font-variant-numeric: tabular-nums; }
 
@@ -671,7 +671,7 @@
             width: 0;
             border-radius: 99px;
             background: linear-gradient(90deg, #818cf8, #4f46e5);
-            transition: width .4s cubic-bezier(.22, .61, .36, 1);
+            transition: width .16s linear;
         }
         .qc-run__log {
             margin-top: 12px;
@@ -2248,16 +2248,19 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
 
         var bar = node.find('.qc-stage__bar i');
         var pct = node.find('.qc-stage__pct');
-        var value = 0;
-        // 扫描是单次请求，进度条按缓动逼近 92%，完成时补到 100%
+        var startAt = Date.now();
+        // 单次请求拿不到真实进度：按时间做指数缓动，60ms 刷一次，肉眼可见连续爬升
         var timer = setInterval(function(){
-            value = Math.min(92, value + Math.max(1, Math.round((94 - value) * 0.12)));
-            bar.css('width', value + '%');
-            pct.text(value + '%');
-        }, 160);
+            var t = Date.now() - startAt;
+            var v = Math.min(92, 92 * (1 - Math.exp(-t / 620)));
+            v = Math.max(4, Math.round(v));
+            bar.css('width', v + '%');
+            pct.text(v + '%');
+        }, 60);
 
         return {
             setSub: function(t){ node.find('.qc-stage__sub').text(t || ''); },
+            elapsed: function(){ return Date.now() - startAt; },
             finish: function(ok, msg){
                 clearInterval(timer);
                 bar.css('width', '100%');
@@ -2350,15 +2353,18 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
                 });
             });
             stage.setSub('扫描完成，正在整理清理项…');
-            stage.finish(true, '扫描完成');
+            // 本地扫描常在 100ms 内返回，至少让进度条走 700ms 再补满，避免 0% 直接跳 100%
+            var hold = Math.max(0, 700 - stage.elapsed());
             setTimeout(function(){
-                stage.close();
-                $btn.data('busy', false).prop('disabled', false);
-                if(!quickTasks.length){
-                    layer.msg('没有可自动快速清理的文件', {icon: 6});
-                    return;
-                }
-                openCleanConfirm({
+                stage.finish(true, '扫描完成');
+                setTimeout(function(){
+                    stage.close();
+                    $btn.data('busy', false).prop('disabled', false);
+                    if(!quickTasks.length){
+                        layer.msg('没有可自动快速清理的文件', {icon: 6});
+                        return;
+                    }
+                    openCleanConfirm({
                     icon: 'fa-bolt',
                     title: '快速清理',
                     subtitle: '按策略自动清理过期文件',
@@ -2374,10 +2380,11 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
                     warn: '清理后的文件不可恢复，请确认这些文件无需保留。',
                     confirmText: '开始清理',
                     danger: true
-                }).then(function(ok){
-                    if(ok){ runBatchClean(quickTasks, '快速清理'); }
-                });
-            }, 420);
+                    }).then(function(ok){
+                        if(ok){ runBatchClean(quickTasks, '快速清理'); }
+                    });
+                }, 380);
+            }, hold);
         }).fail(function(){
             stage.finish(false, '扫描请求失败，请检查网络');
             setTimeout(function(){ stage.close(); layer.msg('扫描请求失败，请检查网络', {icon: 2}); }, 900);
@@ -2433,7 +2440,24 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             free: node.find('.qc-run__free'),
             log: node.find('.qc-run__log')
         };
-        node.find('.qc-run__close').on('click', function(){ node.remove(); });
+        node.find('.qc-run__close').on('click', function(){ clearInterval(ticker); node.remove(); });
+
+        // 进度条按目标值平滑逼近：真实请求常常几十毫秒就返回，直接写百分比会 0% 后突然跳 100%
+        var shown = 0;
+        var target = 0;
+        var ticker = setInterval(function(){
+            if(!node.closest('body').length){ clearInterval(ticker); return; }
+            if(shown >= target){ return; }
+            shown = Math.min(target, shown + Math.max(0.5, (target - shown) * 0.22));
+            el.barFill.css('width', shown.toFixed(2) + '%');
+            el.pct.text(Math.round(shown) + '%');
+            if(target >= 100 && shown >= 99.5){
+                shown = 100;
+                el.barFill.css('width', '100%');
+                el.pct.text('100%');
+                clearInterval(ticker);
+            }
+        }, 40);
 
         return {
             log: function(msg, type){
@@ -2449,18 +2473,19 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
                 el.log.scrollTop(el.log[0].scrollHeight);
             },
             setStat: function(t){ el.stat.text(t); },
+            setProgress: function(frac){ target = Math.max(target, Math.min(96, Number(frac) || 0)); },
             setDir: function(cur, total){ el.stat.text('已处理 ' + cur + ' / ' + total + ' 项'); },
             setFile: function(deleted, freed, total){
                 el.files.text(deleted + ' 个');
                 el.free.text(formatBytes(freed));
-                var pct = total > 0 ? Math.min(100, Math.round((deleted / total) * 100)) : 0;
-                el.barFill.css('width', pct + '%');
-                el.pct.text(pct + '%');
+                // 执行阶段占 12%~96%，由 ticker 平滑推进，不直接写宽度
+                var ratio = total > 0 ? Math.min(1, deleted / total) : 0;
+                target = Math.max(target, Math.min(96, 12 + ratio * 84));
                 el.log.scrollTop(el.log[0].scrollHeight);
             },
             done: function(msg, titleText, isSuccess){
-                el.barFill.css('width', '100%');
-                el.pct.text('100%');
+                // 交给 ticker 平滑推到 100%，避免收尾瞬间跳变
+                target = 100;
                 node.addClass('is-done');
                 node.find('.qc-run__ico').html('<i class="fa ' + (isSuccess === false ? 'fa-info' : 'fa-check') + '"></i>');
                 node.find('.qc-run__title b').text(titleText || '清理完成');
@@ -2500,10 +2525,13 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
                 }
                 panel.log('分析完成，共 ' + totalFiles + ' 个可清理文件，开始执行清理...', 'info');
                 panel.setStat('正在清理...');
+                panel.setProgress(12);
                 exec(0);
                 return;
             }
             var item = tasks[i];
+            // 分析阶段占 0%~10%，让进度条在请求前就开始走
+            panel.setProgress((i / Math.max(1, tasks.length)) * 10);
             panel.log('分析：' + (item.name || item.dir), 'analyze');
             panel.setDir(i + 1, tasks.length);
             $.post(apiBase + '/preview', rfPayload(item, { path: item.path || '' }), function(res){

@@ -206,7 +206,7 @@
         .clr-prog__sub{margin-top:4px;font-size:11px;color:var(--wm-muted);min-height:16px}
         .clr-prog__bar{height:6px;margin-top:15px;border-radius:99px;background:#eef2f6;overflow:hidden}
         .clr-prog__bar i{display:block;height:100%;width:0;border-radius:99px;
-            background:linear-gradient(90deg,#60a5fa,#2563eb);transition:width .4s var(--wm-ease)}
+            background:linear-gradient(90deg,#60a5fa,#2563eb);transition:width .16s linear}
         .clr-prog__pct{margin-top:7px;font-size:10.5px;color:var(--wm-muted);font-variant-numeric:tabular-nums}
         .clr-prog__log{margin-top:11px;padding:9px 10px;border-radius:10px;background:#f7f9fc;font-size:10px;
             line-height:1.65;color:var(--wm-ink-3);text-align:left;max-height:76px;overflow:auto;word-break:break-all}
@@ -820,7 +820,14 @@
     function executeClean(item, paths) {
         var overlay = progressPanel('正在清理');
         overlay.note(item.name || item.dir);
+        // 单次清理请求没有真实进度，用缓动阶梯撑住进度条，避免 0% 直接跳满
+        var step = 0;
+        var ramp = window.setInterval(function () {
+            step = Math.min(92, step + 6);
+            overlay.setProgress(step);
+        }, 120);
         req('/clean', rf(item, { paths: paths })).then(function (res) {
+            window.clearInterval(ramp);
             overlay.finish(true, res.message || '清理完成');
             WM.toast(res.message || '清理完成');
             window.setTimeout(function () {
@@ -828,6 +835,7 @@
                 scan();
             }, 900);
         }).catch(function (error) {
+            window.clearInterval(ramp);
             overlay.finish(false, error.message || '清理失败');
         });
     }
@@ -857,6 +865,8 @@
                 return;
             }
             var item = items[i];
+            // 分析阶段占 0%~10%，让进度条在请求返回前就开始走
+            overlay.setProgress((i / Math.max(1, items.length)) * 10);
             overlay.log('分析：' + (item.name || item.dir));
             req('/preview', rf(item, { path: item.path || '' })).then(function (res) {
                 var paths = ((res.data && res.data.candidates) || [])
@@ -921,6 +931,24 @@
         var log = node.querySelector('.clr-prog__log');
         var sub = node.querySelector('.clr-prog__sub');
 
+        // 请求常在几十毫秒内返回，直接写百分比会 0% 后突然跳到 100%；改为平滑逼近目标值
+        var shown = 0;
+        var target = 0;
+        var suffix = '';
+        var ticker = window.setInterval(function () {
+            if (!node.isConnected) { window.clearInterval(ticker); return; }
+            if (shown >= target) { return; }
+            shown = Math.min(target, shown + Math.max(0.5, (target - shown) * 0.22));
+            bar.style.width = shown.toFixed(2) + '%';
+            pct.textContent = Math.round(shown) + '%' + suffix;
+            if (target >= 100 && shown >= 99.5) {
+                shown = 100;
+                bar.style.width = '100%';
+                pct.textContent = '100%' + suffix;
+                window.clearInterval(ticker);
+            }
+        }, 40);
+
         return {
             note: function (text) { sub.textContent = text || ''; },
             log: function (text) {
@@ -929,18 +957,23 @@
                 log.appendChild(line);
                 log.scrollTop = log.scrollHeight;
             },
+            setProgress: function (frac) {
+                target = Math.max(target, Math.min(96, Number(frac) || 0));
+            },
             progress: function (deleted, freed, total, done, totalDirs) {
-                var p = total > 0 ? Math.min(100, Math.round((deleted / total) * 100)) : Math.round((done / (totalDirs || 1)) * 100);
-                bar.style.width = p + '%';
-                pct.textContent = p + '% · 删除 ' + deleted + ' 个 · 释放 ' + fmtSize(freed);
+                suffix = ' · 删除 ' + deleted + ' 个 · 释放 ' + fmtSize(freed);
+                var ratio = total > 0 ? Math.min(1, deleted / total) : Math.min(1, done / (totalDirs || 1));
+                target = Math.max(target, Math.min(96, 12 + ratio * 84));
+                pct.textContent = Math.round(shown) + '%' + suffix;
             },
             finish: function (ok, message) {
                 node.classList.add(ok ? 'is-ok' : 'is-fail');
                 node.querySelector('.clr-prog__ring').innerHTML = icon(ok ? 'check' : 'alert');
                 node.querySelector('.clr-prog__title').textContent = ok ? '清理完成' : '清理未完成';
                 sub.textContent = message || '';
-                bar.style.width = ok ? '100%' : bar.style.width;
+                if (ok) { target = 100; }
                 if (!ok) {
+                    window.clearInterval(ticker);
                     var btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = 'wm-btn wm-btn--ghost wm-btn--sm';
@@ -950,7 +983,7 @@
                     node.querySelector('.clr-prog__card').appendChild(btn);
                 }
             },
-            close: function () { node.remove(); }
+            close: function () { window.clearInterval(ticker); node.remove(); }
         };
     }
 
@@ -1032,7 +1065,17 @@
             if (!ok) { return; }
             var btn = $('btnQuick');
             btn.disabled = true;
+            // 扫描同样是单请求，用进度遮罩 + 缓动进度代替「点完没反应」
+            var stage = progressPanel('正在扫描可清理项');
+            stage.note('读取各应用运行时文件声明');
+            var step = 0;
+            var ramp = window.setInterval(function () {
+                step = Math.min(92, step + 5);
+                stage.setProgress(step);
+            }, 130);
             req('/scan').then(function (res) {
+                window.clearInterval(ramp);
+                stage.finish(true, '扫描完成');
                 var tasks = [];
                 ((res.data && res.data.groups) || []).forEach(function (group) {
                     (group.items || []).forEach(function (item) {
@@ -1042,11 +1085,17 @@
                         }
                     });
                 });
-                if (!tasks.length) { WM.toast('没有可自动快速清理的文件'); return; }
-                runBatch(tasks, '快速清理');
+                window.setTimeout(function () {
+                    stage.close();
+                    btn.disabled = false;
+                    if (!tasks.length) { WM.toast('没有可自动快速清理的文件'); return; }
+                    runBatch(tasks, '快速清理');
+                }, 520);
             }).catch(function (error) {
-                WM.toast(error.message || '扫描失败');
-            }).then(function () { btn.disabled = false; });
+                window.clearInterval(ramp);
+                stage.finish(false, error.message || '扫描失败');
+                btn.disabled = false;
+            });
         });
     });
 
