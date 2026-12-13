@@ -43,6 +43,8 @@
         .clr-pill-dark{background:rgba(147,197,253,.12);color:#c5defc;border:1px solid rgba(147,197,253,.2);height:22px;font-size:10px}
         .clr-pill-dark.is-warn{background:rgba(251,146,60,.14);color:#fdba74;border-color:rgba(251,146,60,.22)}
         .clr-pill-dark.is-ok{background:rgba(52,211,153,.12);color:#6ee7b7;border-color:rgba(52,211,153,.22)}
+        .clr-pill-dark.is-live i{animation:clr-blink 1.05s ease-in-out infinite}
+        @keyframes clr-blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.72)}}
         .clr-hero__label{position:relative;margin-top:18px;font-size:10.5px;letter-spacing:.06em;color:rgba(198,222,247,.55)}
         .clr-hero__free{position:relative;display:flex;align-items:flex-end;gap:9px;margin-top:5px}
         .clr-hero__free b{font-size:min(11vw,40px);line-height:.95;font-weight:600;letter-spacing:-.04em;
@@ -212,7 +214,30 @@
             line-height:1.65;color:var(--wm-ink-3);text-align:left;max-height:76px;overflow:auto;word-break:break-all}
         .clr-prog__hint{margin-top:10px;font-size:10px;color:#b45309;line-height:1.5}
 
-        .clr-skeleton{height:60px;margin-top:10px;border-radius:16px}
+        /* 扫描态：hero 底部流动条 + 列表忙碌 + 卡片入场 */
+        .clr-scanline{position:relative;height:0;margin-top:0;overflow:hidden;border-radius:99px;
+            background:rgba(147,197,253,.3);opacity:0;
+            transition:height .2s var(--wm-ease),margin-top .2s var(--wm-ease),opacity .2s var(--wm-ease)}
+        .clr-scanline.is-on{height:3px;margin-top:12px;opacity:1}
+        .clr-scanline i{position:absolute;top:0;bottom:0;left:0;width:45%;
+            background:linear-gradient(90deg,rgba(191,219,254,0),#e0efff 45%,#93c5fd 62%,rgba(191,219,254,0));
+            animation:clr-sweep 1.15s cubic-bezier(.45,0,.3,1) infinite}
+        @keyframes clr-sweep{from{transform:translateX(-120%)}to{transform:translateX(240%)}}
+        .clr-hero__free b.is-scan{font-size:24px;letter-spacing:0;color:rgba(232,241,251,.9)}
+        #list{transition:opacity .24s var(--wm-ease)}
+        #list.is-busy{opacity:.55;pointer-events:none}
+        .clr-metrics{transition:opacity .24s var(--wm-ease)}
+        .clr-metrics.is-busy{opacity:.6}
+        .clr-card{animation:clr-rise .3s var(--wm-ease) both}
+        @keyframes clr-rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+
+        .clr-skeleton{display:flex;align-items:center;gap:12px;margin-top:10px;padding:14px;border-radius:16px;
+            background:#fff;box-shadow:0 14px 28px -26px rgba(15,23,42,.55)}
+        .clr-skeleton__ico{width:38px;height:38px;border-radius:11px;flex:none}
+        .clr-skeleton__body{flex:1;min-width:0;display:grid;gap:8px}
+        .clr-skeleton__t1{height:11px;width:52%;border-radius:6px}
+        .clr-skeleton__t2{height:9px;width:78%;border-radius:6px}
+        html[data-wm-scheme="dark"] .clr-skeleton{background:var(--wm-paper)}
         .clr-foot{margin:18px 0 0;text-align:center;font-size:10px;line-height:1.7;color:#b6c2d1}
         .clr-foot a{color:#94a3b8;text-decoration:none}
 
@@ -277,6 +302,7 @@
                     <span>快速清理</span>
                 </button>
             </div>
+            <div class="clr-scanline" id="heroScan" aria-hidden="true"><i></i></div>
         </section>
 
         <div class="clr-metrics" aria-label="清理统计">
@@ -298,9 +324,27 @@
         </div>
 
         <div id="list">
-            <div class="clr-skeleton wm-skeleton"></div>
-            <div class="clr-skeleton wm-skeleton"></div>
-            <div class="clr-skeleton wm-skeleton"></div>
+            <div class="clr-skeleton">
+                <span class="clr-skeleton__ico wm-skeleton"></span>
+                <div class="clr-skeleton__body">
+                    <span class="clr-skeleton__t1 wm-skeleton"></span>
+                    <span class="clr-skeleton__t2 wm-skeleton"></span>
+                </div>
+            </div>
+            <div class="clr-skeleton">
+                <span class="clr-skeleton__ico wm-skeleton"></span>
+                <div class="clr-skeleton__body">
+                    <span class="clr-skeleton__t1 wm-skeleton"></span>
+                    <span class="clr-skeleton__t2 wm-skeleton"></span>
+                </div>
+            </div>
+            <div class="clr-skeleton">
+                <span class="clr-skeleton__ico wm-skeleton"></span>
+                <div class="clr-skeleton__body">
+                    <span class="clr-skeleton__t1 wm-skeleton"></span>
+                    <span class="clr-skeleton__t2 wm-skeleton"></span>
+                </div>
+            </div>
         </div>
 
         <div class="wm-empty" id="empty" hidden>
@@ -469,6 +513,7 @@
         $('statExist').textContent = sum.exist;
         $('statSize').textContent = fmtSize(sum.cleanSize);
         $('heroFree').textContent = fmtSize(sum.cleanSize);
+        $('heroFree').classList.remove('is-scan');
         $('heroNote').textContent = '共 ' + sum.cleanCount + ' 项';
 
         if (sum.cleanCount === 0) {
@@ -641,11 +686,24 @@
         if (state.scanning) { return; }
         state.scanning = true;
         var btn = $('btnScan');
+        var listEl = $('list');
+        var metricsEl = document.querySelector('.clr-metrics');
         btn.disabled = true;
+        $('btnQuick').disabled = true;
         btn.classList.add('is-loading');
-        btn.querySelector('span').textContent = '扫描中';
+        btn.querySelector('span').textContent = '扫描中…';
+        $('heroScan').classList.add('is-on');
+        // 已有结果时整体压暗并禁止点击，首次进入则保持骨架屏脉冲
+        if (listEl.querySelector('.clr-card')) {
+            listEl.classList.add('is-busy');
+            if (metricsEl) { metricsEl.classList.add('is-busy'); }
+        }
         $('heroMeta').textContent = '正在扫描各应用声明的运行时文件…';
+        $('heroFree').textContent = '正在扫描';
+        $('heroFree').classList.add('is-scan');
+        $('heroNote').textContent = '';
         setPill('扫描中');
+        $('heroPill').classList.add('is-live');
 
         req('/scan').then(function (res) {
             var data = res.data || {};
@@ -662,12 +720,19 @@
         }).catch(function (error) {
             setPill('扫描失败', 'warn');
             $('heroMeta').textContent = error.message || '扫描失败，请重试';
+            $('heroFree').textContent = '0 B';
+            $('heroFree').classList.remove('is-scan');
+            $('heroNote').textContent = '共 0 项';
             WM.toast(error.message || '扫描失败');
             $('list').innerHTML = '';
             $('empty').hidden = false;
         }).then(function () {
             state.scanning = false;
+            $('heroScan').classList.remove('is-on');
+            listEl.classList.remove('is-busy');
+            if (metricsEl) { metricsEl.classList.remove('is-busy'); }
             btn.disabled = false;
+            $('btnQuick').disabled = false;
             btn.classList.remove('is-loading');
             btn.querySelector('span').textContent = '重新扫描';
         });
