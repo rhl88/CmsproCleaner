@@ -606,6 +606,16 @@
             font-size: 11px;
             color: #9ca3af;
         }
+        /* 可清理占用：体积文案较长，字号与颜色单独弱化，避免撑乱头部 */
+        .app-summary-item.size .num {
+            font-size: 15px;
+            color: #2563eb;
+            white-space: nowrap;
+        }
+        .app-summary-item.size .num.empty {
+            color: #c7cbd1;
+            font-weight: 500;
+        }
         .app-expand-icon {
             width: 28px;
             height: 28px;
@@ -1053,6 +1063,14 @@
             .stats-row {
                 grid-template-columns: 1fr;
             }
+            /* 窄屏下三个汇总项压缩间距，防止与标题挤压换行 */
+            .app-summary {
+                gap: 10px;
+            }
+            .app-summary-item .num,
+            .app-summary-item.size .num {
+                font-size: 14px;
+            }
             .shield-icon {
                 width: 80px;
                 height: 80px;
@@ -1332,12 +1350,15 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         setTimeout(function(){ $('#statSize').removeClass('animate'); }, 600);
     }
 
+    // 字节格式化：与后端 humanSize() 口径一致（GB/MB 保留 2 位并去掉多余的 0），支持 B 级
     function formatBytes(b){
-        if(!b || b <= 0) return '0 MB';
-        var g = 1024*1024*1024, m = 1024*1024;
-        if(b >= g) return (b/g).toFixed(2) + ' GB';
-        if(b >= m) return (b/m).toFixed(1) + ' MB';
-        return (b/1024).toFixed(0) + ' KB';
+        b = b || 0;
+        if(b <= 0) return '0 B';
+        var g = 1024*1024*1024, m = 1024*1024, k = 1024;
+        if(b >= g) return parseFloat((b/g).toFixed(2)) + ' GB';
+        if(b >= m) return parseFloat((b/m).toFixed(2)) + ' MB';
+        if(b >= k) return parseFloat((b/k).toFixed(1)) + ' KB';
+        return b + ' B';
     }
 
     function summarizeItems(items){
@@ -1423,6 +1444,17 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             html += '<div class="app-summary-item"><div class="num">' + group.items.length + '</div><div class="label">声明项</div></div>';
             var existCount = group.items.filter(function(i){ return i.exists; }).length;
             html += '<div class="app-summary-item"><div class="num">' + existCount + '</div><div class="label">已存在</div></div>';
+            // 可清理占用：仅统计「存在且非受保护」的声明项，即本次真正可释放的空间
+            var cleanCount = 0, cleanSize = 0;
+            group.items.forEach(function(i){
+                if(i.exists && !i.protected && i.strategy !== 'protected'){
+                    cleanCount++;
+                    cleanSize += (i.size || 0);
+                }
+            });
+            html += '<div class="app-summary-item size" title="' + cleanCount + ' 项可清理，共占用 ' + formatBytes(cleanSize) + '">';
+            html += '<div class="num' + (cleanSize > 0 ? '' : ' empty') + '">' + formatBytes(cleanSize) + '</div>';
+            html += '<div class="label">可清理占用</div></div>';
             html += '<div class="app-expand-icon"><i class="fa fa-chevron-down"></i></div>';
             html += '</div></div>';
             html += '<div class="app-card-body">';
