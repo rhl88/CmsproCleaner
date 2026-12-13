@@ -517,12 +517,12 @@
             align-items: center;
             gap: 14px;
         }
+        /* 图标容器不加底色：图片图标直接透出原图，字体图标用中性灰保证白底可见 */
         .app-icon {
             width: 44px;
             height: 44px;
             border-radius: 10px;
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            color: #fff;
+            color: #9ca3af;
             display: flex;
             align-items: center;
             justify-content: center;
