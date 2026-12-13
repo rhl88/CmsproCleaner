@@ -478,7 +478,6 @@
             width: 0;
             border-radius: 99px;
             background: linear-gradient(90deg, #818cf8, #4f46e5);
-            transition: width .16s linear;
         }
         .qc-stage__pct { margin-top: 7px; font-size: 11px; color: #9ca3af; font-variant-numeric: tabular-nums; }
 
@@ -671,7 +670,6 @@
             width: 0;
             border-radius: 99px;
             background: linear-gradient(90deg, #818cf8, #4f46e5);
-            transition: width .16s linear;
         }
         .qc-run__log {
             margin-top: 12px;
@@ -2442,6 +2440,7 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
         };
         node.find('.qc-run__close').on('click', function(){ clearInterval(ticker); node.remove(); });
 
+        var createdAt = Date.now();
         // 进度条按目标值平滑逼近：真实请求常常几十毫秒就返回，直接写百分比会 0% 后突然跳 100%
         var shown = 0;
         var target = 0;
@@ -2473,6 +2472,7 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
                 el.log.scrollTop(el.log[0].scrollHeight);
             },
             setStat: function(t){ el.stat.text(t); },
+            elapsed: function(){ return Date.now() - createdAt; },
             setProgress: function(frac){ target = Math.max(target, Math.min(96, Number(frac) || 0)); },
             setDir: function(cur, total){ el.stat.text('已处理 ' + cur + ' / ' + total + ' 项'); },
             setFile: function(deleted, freed, total){
@@ -2580,8 +2580,11 @@ layui.use(['laytpl', 'layer', 'jquery', 'element'], function(){
             var summary = '处理 ' + stat.dirs + ' 个目录，删除 ' + stat.deleted + ' 个文件，释放 ' + formatBytes(stat.freed) + (stat.failures ? '，失败 ' + stat.failures + ' 项' : '');
             var empty = stat.dirs === 0 && stat.deleted === 0 && !stat.failures;
             panel.log('完成：' + summary, 'done');
-            panel.done(empty ? '没有找到可清理的文件' : '清理完成：' + summary, empty ? '无可清理文件' : '清理完成', !empty);
-            doScan();
+            // 请求过快时窗口刚出现就结束，至少停留 500ms 让进度条走一段
+            setTimeout(function(){
+                panel.done(empty ? '没有找到可清理的文件' : '清理完成：' + summary, empty ? '无可清理文件' : '清理完成', !empty);
+                doScan();
+            }, Math.max(0, 500 - panel.elapsed()));
         }
     }
 });
