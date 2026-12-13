@@ -13,117 +13,161 @@
     <title>清理助手 · CmsPro</title>
     <link rel="stylesheet" href="{{ asset('apps/cmspro.webos/css/webos-mobile.css') }}?v={{ $wmAsset }}">
     <style>
-        html,body{margin:0;padding:0;min-height:100%;background:var(--wm-canvas)}
+        html,body{margin:0;padding:0;min-height:100%;background:var(--wm-canvas);-webkit-font-smoothing:antialiased}
         [hidden]{display:none !important}
         /* 清理助手 · 移动端页面样式（只使用 wm-* 组件能力与设计令牌） */
-        .clr-body{padding:14px 16px calc(var(--wm-safe-b) + 104px)}
+        .clr-body{padding:12px 16px calc(var(--wm-safe-b) + 96px)}
         @media (min-width:768px){
-            .clr-body{max-width:860px;margin:0 auto;padding:18px 24px calc(var(--wm-safe-b) + 108px)}
+            .clr-body{max-width:860px;margin:0 auto;padding:20px 24px calc(var(--wm-safe-b) + 100px)}
         }
 
         /* 顶部状态卡 */
         .clr-hero{
-            position:relative;overflow:hidden;border-radius:20px;padding:16px 18px 17px;color:#e8f1fb;
+            position:relative;overflow:hidden;border-radius:22px;padding:15px 16px 16px;color:#e8f1fb;
             background:
-                radial-gradient(120% 120% at 100% 0%,rgba(59,130,246,.34),transparent 58%),
-                linear-gradient(155deg,#102a43 0%,#0b1c2e 58%,#081624 100%);
-            box-shadow:0 18px 36px -24px rgba(8,22,36,.85),inset 0 1px 0 rgba(255,255,255,.08);
+                radial-gradient(125% 130% at 100% 0%,rgba(59,130,246,.30),transparent 56%),
+                linear-gradient(160deg,#0f2b45 0%,#0b1e33 58%,#081625 100%);
+            box-shadow:0 22px 44px -34px rgba(8,22,36,.95),inset 0 1px 0 rgba(255,255,255,.06);
         }
-        .clr-hero__glow{position:absolute;right:-56px;top:-66px;width:190px;height:190px;border-radius:50%;
-            background:radial-gradient(circle,rgba(96,165,250,.38),rgba(96,165,250,0) 68%);pointer-events:none}
-        .clr-hero__grid{position:absolute;inset:0;opacity:.15;pointer-events:none;
+        .clr-hero__glow{position:absolute;right:-64px;top:-74px;width:200px;height:200px;border-radius:50%;
+            background:radial-gradient(circle,rgba(96,165,250,.30),rgba(96,165,250,0) 70%);pointer-events:none}
+        .clr-hero__grid{position:absolute;inset:0;opacity:.10;pointer-events:none;
             background-image:linear-gradient(rgba(255,255,255,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.10) 1px,transparent 1px);
-            background-size:26px 26px;mask-image:linear-gradient(180deg,rgba(0,0,0,.7),transparent 78%)}
+            background-size:28px 28px;mask-image:linear-gradient(180deg,rgba(0,0,0,.75),transparent 76%)}
         .clr-hero__top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px}
-        .clr-hero__brand{display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.12em;
-            text-transform:uppercase;color:rgba(226,240,255,.55);white-space:nowrap;overflow:hidden}
-        .clr-hero__brand svg{width:15px;height:15px;color:#93c5fd;flex:none}
-        .clr-pill-dark{background:rgba(147,197,253,.14);color:#bfdbfe;border:1px solid rgba(147,197,253,.22)}
-        .clr-pill-dark.is-warn{background:rgba(251,146,60,.16);color:#fdba74;border-color:rgba(251,146,60,.24)}
-        .clr-pill-dark.is-ok{background:rgba(52,211,153,.14);color:#6ee7b7;border-color:rgba(52,211,153,.24)}
-        .clr-hero__free{position:relative;display:flex;align-items:baseline;gap:8px;margin-top:14px}
-        .clr-hero__free b{font-size:38px;line-height:1;font-weight:650;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-        .clr-hero__free span{font-size:11px;color:rgba(214,232,248,.6)}
-        .clr-hero__meta{position:relative;margin-top:9px;font-size:11px;line-height:1.55;color:rgba(214,232,248,.58)}
-        .clr-hero__meta b{color:#bfdbfe;font-weight:600;font-variant-numeric:tabular-nums}
-        .clr-hero__actions{position:relative;display:flex;gap:8px;margin-top:15px}
-        .clr-hero__actions .wm-btn{height:40px;padding:0 14px;font-size:12.5px;border-radius:11px}
-        .clr-btn-glass{background:rgba(255,255,255,.10);color:#eaf5ff;border:1px solid rgba(255,255,255,.16);
-            box-shadow:inset 0 1px 0 rgba(255,255,255,.10);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-        .clr-btn-glass:active{background:rgba(255,255,255,.16)}
-        .clr-btn-glass.is-loading svg{animation:clr-spin .9s linear infinite}
+        .clr-hero__brand{display:inline-flex;align-items:center;gap:7px;font-size:9.5px;letter-spacing:.16em;
+            text-transform:uppercase;color:rgba(203,224,246,.5);white-space:nowrap;overflow:hidden}
+        .clr-hero__brand svg{width:14px;height:14px;color:#7cb3f5;flex:none}
+        .clr-pill-dark{background:rgba(147,197,253,.12);color:#c5defc;border:1px solid rgba(147,197,253,.2);height:22px;font-size:10px}
+        .clr-pill-dark.is-warn{background:rgba(251,146,60,.14);color:#fdba74;border-color:rgba(251,146,60,.22)}
+        .clr-pill-dark.is-ok{background:rgba(52,211,153,.12);color:#6ee7b7;border-color:rgba(52,211,153,.22)}
+        .clr-hero__label{position:relative;margin-top:18px;font-size:10.5px;letter-spacing:.06em;color:rgba(198,222,247,.55)}
+        .clr-hero__free{position:relative;display:flex;align-items:flex-end;gap:9px;margin-top:5px}
+        .clr-hero__free b{font-size:min(11vw,40px);line-height:.95;font-weight:600;letter-spacing:-.04em;
+            font-variant-numeric:tabular-nums;color:#fff}
+        .clr-hero__free em{font-style:normal;padding-bottom:4px;font-size:11px;color:rgba(198,222,247,.55);
+            font-variant-numeric:tabular-nums;white-space:nowrap}
+        .clr-hero__meta{position:relative;margin-top:9px;font-size:11px;line-height:1.55;color:rgba(198,222,247,.5)}
+        .clr-hero__meta b{color:#cfe4fb;font-weight:600;font-variant-numeric:tabular-nums}
+        .clr-hero__time{color:rgba(198,222,247,.38);font-variant-numeric:tabular-nums}
+        .clr-hero__actions{position:relative;display:flex;gap:8px;margin-top:16px}
+        .clr-hero__actions .wm-btn{height:42px;font-size:13px;border-radius:12px}
+        .clr-btn-solid{flex:1.2;background:#f2f8ff;color:#0d2d4d;font-weight:600;box-shadow:0 8px 18px -12px rgba(0,0,0,.7)}
+        .clr-btn-solid:active{background:#dfeeff}
+        .clr-btn-glass{flex:1;background:rgba(255,255,255,.07);color:#dbebfc;border:1px solid rgba(255,255,255,.14)}
+        .clr-btn-glass:active{background:rgba(255,255,255,.13)}
+        .clr-btn-solid.is-loading svg{animation:clr-spin .9s linear infinite}
         @keyframes clr-spin{to{transform:rotate(360deg)}}
+        @media (min-width:768px){
+            .clr-hero__actions .wm-btn{flex:0 0 auto;padding:0 26px}
+        }
 
-        /* 指标卡 */
-        .clr-stats{margin-top:12px}
-        .clr-stat-size b{font-size:14px}
+        /* 指标条（单卡四列，细线分栏） */
+        .clr-metrics{display:grid;grid-template-columns:repeat(4,1fr);margin-top:10px;padding:11px 2px 12px;
+            background:#fff;border:1px solid var(--wm-line);border-radius:16px;box-shadow:var(--wm-shadow-1)}
+        .clr-metric{position:relative;min-width:0;padding:0 6px;text-align:center}
+        .clr-metric+.clr-metric::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:var(--wm-line-2)}
+        .clr-metric span{display:block;font-size:10px;color:var(--wm-muted);white-space:nowrap;letter-spacing:.01em}
+        .clr-metric b{display:block;margin-top:5px;font-size:17px;line-height:1.1;font-weight:600;letter-spacing:-.02em;
+            font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .clr-metric b.is-size{font-size:13px;padding-top:2px;letter-spacing:-.01em}
+        .clr-metric.is-accent b{color:var(--wm-primary-ink)}
+        @media (max-width:374px){
+            .clr-metric span{font-size:9px}
+            .clr-metric b{font-size:15px}
+            .clr-metric b.is-size{font-size:12px}
+        }
 
         /* 筛选行 */
-        .clr-filter{display:flex;align-items:center;gap:10px;margin:16px 2px 8px}
-        .clr-filter .wm-chips{flex:1;min-width:0}
-        .clr-allcheck{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:11px;color:var(--wm-ink-3);white-space:nowrap}
+        .clr-filter{display:flex;align-items:center;gap:8px;margin:14px 0 10px}
+        .clr-filter .wm-chips{flex:1;min-width:0;gap:6px}
+        .clr-filter .wm-chip{height:29px;padding:0 11px;font-size:11.5px;background:#fff;
+            border:1px solid var(--wm-line);color:var(--wm-ink-3)}
+        .clr-filter .wm-chip.is-active{background:var(--wm-primary-soft);border-color:transparent;
+            color:var(--wm-primary-ink);font-weight:600}
+        .clr-filter .wm-chip b{font-weight:600;opacity:.62}
+        .clr-allcheck{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:11px;
+            color:var(--wm-ink-3);white-space:nowrap}
 
         /* 复选框（原生控件自定义外观，触控区 44×44） */
         .clr-cb{
-            -webkit-appearance:none;appearance:none;width:21px;height:21px;margin:0;flex:none;border-radius:7px;
-            border:1.5px solid #cbd5e1;background:#fff;position:relative;transition:background-color .16s var(--wm-ease),border-color .16s;
+            -webkit-appearance:none;appearance:none;width:20px;height:20px;margin:0;flex:none;border-radius:6px;
+            border:1.5px solid #cfd8e3;background:#fff;position:relative;
+            transition:background-color .16s var(--wm-ease),border-color .16s,box-shadow .16s;
         }
-        .clr-cb:checked{background:var(--wm-primary);border-color:var(--wm-primary)}
-        .clr-cb:checked::after{content:"";position:absolute;left:6px;top:2px;width:6px;height:11px;
+        .clr-cb:checked{background:var(--wm-primary);border-color:var(--wm-primary);
+            box-shadow:0 3px 8px -3px rgba(var(--wm-primary-rgb),.7)}
+        .clr-cb:checked::after{content:"";position:absolute;left:5.5px;top:1.5px;width:5px;height:10px;
             border:2px solid #fff;border-top:0;border-left:0;transform:rotate(40deg)}
-        .clr-cb:disabled{opacity:.42;background:#f1f5f9}
+        .clr-cb:disabled{opacity:.4;background:#f4f7fa}
 
         /* 应用卡片 */
-        .clr-card{background:#fff;border:1px solid var(--wm-line);border-radius:14px;box-shadow:var(--wm-shadow-1);overflow:hidden}
-        .clr-card+.clr-card{margin-top:9px}
-        .clr-card__head{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:12px 13px;
+        .clr-card{position:relative;background:#fff;border:1px solid var(--wm-line);border-radius:16px;
+            box-shadow:0 1px 2px rgba(16,24,40,.03);overflow:hidden;transition:box-shadow .22s var(--wm-ease),border-color .22s}
+        .clr-card+.clr-card{margin-top:10px}
+        .clr-card.is-open{border-color:#dfe7f1;box-shadow:0 14px 30px -26px rgba(15,23,42,.55)}
+        .clr-card__head{display:flex;align-items:center;gap:11px;width:100%;min-height:60px;padding:12px 13px;
             border:0;background:transparent;text-align:left;font-family:inherit;cursor:pointer}
-        .clr-card__head:active{background:#f8fafc}
-        .clr-icon{width:38px;height:38px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;
-            flex:none;background:#f1f5f9;color:#94a3b8;overflow:hidden}
-        .clr-icon img{width:100%;height:100%;object-fit:cover;border-radius:11px}
-        .clr-icon svg{width:19px;height:19px}
+        .clr-card__head:active{background:#fafcfe}
+        .clr-icon{width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;
+            flex:none;background:transparent;color:#94a3b8;overflow:hidden}
+        .clr-icon.is-img{border-radius:10px}
+        .clr-icon img{width:100%;height:100%;object-fit:cover;border-radius:10px}
+        .clr-icon svg{width:20px;height:20px}
         .clr-card__name{flex:1;min-width:0}
-        .clr-card__name b{display:block;font-size:14px;font-weight:600;letter-spacing:-.005em;
+        .clr-card__name b{display:block;font-size:14px;font-weight:600;letter-spacing:-.01em;
             white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .clr-card__name span{display:block;margin-top:3px;font-size:10.5px;color:var(--wm-muted);
             font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .clr-chev{width:15px;height:15px;color:#cbd5e1;flex:none;transition:transform .22s var(--wm-ease)}
-        .clr-card.is-open .clr-chev{transform:rotate(180deg)}
-        .clr-card__body{display:none;padding:0 13px 12px;border-top:1px solid var(--wm-line-2)}
+        .clr-card__name span i{font-style:normal;color:#c3cedb;margin:0 4px}
+        .clr-badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;
+            flex:none;font-size:10px;font-weight:500;letter-spacing:.01em}
+        .clr-badge::before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.9}
+        .clr-badge.is-ok{background:#effaf3;color:#0f8a56}
+        .clr-badge.is-warn{background:#fff8ed;color:#b4530f}
+        .clr-badge.is-danger{background:#fef2f2;color:#dc2626}
+        .clr-badge.is-gray{background:#f6f8fb;color:#8290a3}
+        .clr-chev{width:14px;height:14px;color:#c3cedb;flex:none;transition:transform .22s var(--wm-ease)}
+        .clr-card.is-open .clr-chev{transform:rotate(90deg)}
+        .clr-card__body{display:none;padding:0 13px}
         .clr-card.is-open .clr-card__body{display:block}
-        .clr-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 0}
-        .clr-sum div{background:#f8fafc;border-radius:10px;padding:7px 9px;min-width:0}
-        .clr-sum span{display:block;font-size:9.5px;color:var(--wm-muted)}
-        .clr-sum b{display:block;margin-top:2px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;
-            white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .clr-sum{display:grid;grid-template-columns:repeat(3,1fr);padding:10px 0 11px;border-top:1px solid var(--wm-line-2)}
+        .clr-sum div{min-width:0;padding:0 11px}
+        .clr-sum div:first-child{padding-left:1px}
+        .clr-sum div+div{border-left:1px solid var(--wm-line-2)}
+        .clr-sum span{display:block;font-size:10px;color:var(--wm-muted)}
+        .clr-sum b{display:block;margin-top:3px;font-size:14px;font-weight:600;letter-spacing:-.01em;
+            font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .clr-sum b.is-blue{color:var(--wm-primary-ink)}
 
         /* 清理项 */
-        .clr-item{display:flex;align-items:center;gap:6px;min-height:56px;padding:5px 0;border-top:1px solid #f5f8fb}
-        .clr-item:first-child{border-top:0}
-        .clr-check{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;margin-left:-11px;cursor:pointer}
-        .clr-item__main{flex:1;min-width:0;display:block;padding:6px 0;border:0;background:transparent;
+        .clr-item{display:flex;align-items:flex-start;gap:6px;padding:11px 0;border-top:1px solid var(--wm-line-2)}
+        .clr-check{display:inline-flex;align-items:center;justify-content:center;width:30px;height:20px;
+            flex:none;align-self:flex-start;margin-left:-6px;cursor:pointer}
+        .clr-item__main{flex:1;min-width:0;display:block;padding:0;border:0;background:transparent;
             text-align:left;font-family:inherit;cursor:pointer}
-        .clr-item__title{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--wm-ink);
+        .clr-item__title{display:block;font-size:13px;font-weight:600;color:var(--wm-ink);letter-spacing:-.005em;
             white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .clr-item__path{display:block;margin-top:2px;font-size:10.5px;color:var(--wm-muted);line-height:1.5;
-            word-break:break-all;font-family:Consolas,Monaco,monospace}
-        .clr-item__meta{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:5px}
-        .clr-tag{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;font-size:10px;border-radius:5px;
-            background:#f1f5f9;color:#64748b;border:1px solid #e9eef4}
-        .clr-tag.is-ok{background:#ecfdf5;color:#047857;border-color:#d1fae5}
-        .clr-tag.is-warn{background:#fff7ed;color:#c2410c;border-color:#ffedd5}
-        .clr-tag.is-lock{background:#faf5ff;color:#7e22ce;border-color:#f3e8ff}
-        .clr-item__more{width:26px;height:44px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#cbd5e1}
-        .clr-item__more svg{width:16px;height:16px}
+        .clr-item__path{display:block;margin-top:2px;font-size:10px;line-height:1.5;color:#a9b6c6;
+            white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+            font-family:ui-monospace,SFMono-Regular,Consolas,Monaco,monospace}
+        .clr-item__meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 5px;margin-top:5px;
+            font-size:10.5px;color:var(--wm-ink-3);font-variant-numeric:tabular-nums}
+        .clr-item__meta i{font-style:normal;color:#cbd5e1}
+        .clr-tag{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:5px;
+            font-size:9.5px;font-weight:500;background:#f5f8fb;color:#6b7c90}
+        .clr-tag.is-warn{background:#fff8ed;color:#b4530f}
+        .clr-tag.is-lock{background:#f7f3ff;color:#7c3aed}
+        .clr-item__more{width:16px;height:16px;margin-top:3px;flex:none;color:#c3cedb}
+        .clr-item__more svg{width:16px;height:16px;display:block}
 
         /* 底部批量操作栏 */
         .clr-bar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;align-items:center;gap:12px;
-            padding:10px 16px calc(10px + var(--wm-safe-b));background:rgba(255,255,255,.96);
-            border-top:1px solid var(--wm-line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+            padding:10px 16px calc(10px + var(--wm-safe-b));background:rgba(255,255,255,.94);
+            border-top:1px solid var(--wm-line-2);box-shadow:0 -12px 30px -26px rgba(15,23,42,.6);
+            backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
         .clr-bar__text{flex:1;min-width:0;font-size:11px;color:var(--wm-ink-3);line-height:1.4}
-        .clr-bar__text b{font-size:15px;color:var(--wm-ink);font-variant-numeric:tabular-nums;margin:0 2px}
+        .clr-bar__text b{font-size:14px;color:var(--wm-ink);font-variant-numeric:tabular-nums;margin:0 2px}
         .clr-bar__text em{font-style:normal}
         .clr-bar .wm-btn{height:42px;padding:0 16px;font-size:13px;flex:none}
 
@@ -131,43 +175,43 @@
         .clr-pv__sum{padding:11px 18px;font-size:11px;line-height:1.6;color:var(--wm-ink-3);background:#fff;
             border-bottom:1px solid var(--wm-line-2)}
         .clr-pv__sum b{color:var(--wm-ink);font-variant-numeric:tabular-nums}
-        .clr-pv__all{display:flex;align-items:center;gap:8px;height:48px;padding:0 18px;background:#fff;
-            border-bottom:1px solid var(--wm-line-2);font-size:12.5px;color:var(--wm-ink-2)}
+        .clr-pv__all{display:flex;align-items:center;gap:8px;height:46px;padding:0 18px;background:#fbfcfe;
+            border-bottom:1px solid var(--wm-line-2);font-size:12px;color:var(--wm-ink-2)}
         .clr-file{display:flex;align-items:flex-start;gap:10px;min-height:52px;padding:10px 18px;background:#fff;
-            border-bottom:1px solid #f5f8fb}
-        .clr-file input{margin-top:2px}
+            border-bottom:1px solid var(--wm-line-2)}
+        .clr-file input{margin-top:1px}
         .clr-file__body{flex:1;min-width:0}
         .clr-file__body b{display:block;font-size:12.5px;font-weight:500;color:var(--wm-ink);line-height:1.5;word-break:break-all}
-        .clr-file__body span{display:block;margin-top:2px;font-size:10.5px;color:var(--wm-muted);line-height:1.5;word-break:break-all}
+        .clr-file__body span{display:block;margin-top:2px;font-size:10px;color:#a9b6c6;line-height:1.5;word-break:break-all}
         .clr-file.is-off{opacity:.5}
 
         /* 批量清理进度 */
         .clr-prog{position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;padding:24px;
-            background:rgba(5,14,24,.76);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+            background:rgba(5,14,24,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
             opacity:0;visibility:hidden;transition:opacity .24s var(--wm-ease),visibility .24s}
         .clr-prog.is-open{opacity:1;visibility:visible}
-        .clr-prog__card{width:100%;max-width:332px;padding:20px 18px 16px;border-radius:20px;background:#fff;
+        .clr-prog__card{width:100%;max-width:332px;padding:22px 18px 17px;border-radius:20px;background:#fff;
             box-shadow:0 30px 60px -30px rgba(0,0,0,.55);text-align:center}
-        .clr-prog__ring{width:52px;height:52px;margin:0 auto 12px;border-radius:50%;display:flex;align-items:center;
+        .clr-prog__ring{width:50px;height:50px;margin:0 auto 13px;border-radius:50%;display:flex;align-items:center;
             justify-content:center;background:var(--wm-primary-soft);color:var(--wm-primary-ink);position:relative}
-        .clr-prog__ring svg{width:25px;height:25px}
+        .clr-prog__ring svg{width:23px;height:23px}
         .clr-prog__ring::after{content:"";position:absolute;inset:-5px;border-radius:50%;
-            border:2px solid rgba(37,99,235,.18);border-top-color:var(--wm-primary);animation:clr-spin 1s linear infinite}
+            border:2px solid rgba(var(--wm-primary-rgb),.16);border-top-color:var(--wm-primary);animation:clr-spin 1s linear infinite}
         .clr-prog.is-ok .clr-prog__ring{background:#ecfdf5;color:#047857}
         .clr-prog.is-fail .clr-prog__ring{background:var(--wm-danger-soft);color:#dc2626}
         .clr-prog.is-ok .clr-prog__ring::after,.clr-prog.is-fail .clr-prog__ring::after{display:none}
-        .clr-prog__title{font-size:15px;font-weight:600}
+        .clr-prog__title{font-size:15px;font-weight:600;letter-spacing:-.01em}
         .clr-prog__sub{margin-top:4px;font-size:11px;color:var(--wm-muted);min-height:16px}
-        .clr-prog__bar{height:7px;margin-top:14px;border-radius:99px;background:#eef2f6;overflow:hidden}
+        .clr-prog__bar{height:6px;margin-top:15px;border-radius:99px;background:#eef2f6;overflow:hidden}
         .clr-prog__bar i{display:block;height:100%;width:0;border-radius:99px;
-            background:linear-gradient(90deg,#3b82f6,#1d4ed8);transition:width .4s var(--wm-ease)}
-        .clr-prog__pct{margin-top:6px;font-size:10.5px;color:var(--wm-muted);font-variant-numeric:tabular-nums}
-        .clr-prog__log{margin-top:10px;padding:8px 10px;border-radius:9px;background:#f8fafc;font-size:10px;
-            line-height:1.6;color:var(--wm-ink-3);text-align:left;max-height:76px;overflow:auto;word-break:break-all}
+            background:linear-gradient(90deg,#60a5fa,#2563eb);transition:width .4s var(--wm-ease)}
+        .clr-prog__pct{margin-top:7px;font-size:10.5px;color:var(--wm-muted);font-variant-numeric:tabular-nums}
+        .clr-prog__log{margin-top:11px;padding:9px 10px;border-radius:10px;background:#f7f9fc;font-size:10px;
+            line-height:1.65;color:var(--wm-ink-3);text-align:left;max-height:76px;overflow:auto;word-break:break-all}
         .clr-prog__hint{margin-top:10px;font-size:10px;color:#b45309;line-height:1.5}
 
-        .clr-skeleton{height:66px;margin-top:9px;border-radius:14px}
-        .clr-foot{margin-top:20px;text-align:center;font-size:10px;color:#b6c2d1;line-height:1.7}
+        .clr-skeleton{height:60px;margin-top:10px;border-radius:16px}
+        .clr-foot{margin:18px 0 0;text-align:center;font-size:10px;line-height:1.7;color:#b6c2d1}
         .clr-foot a{color:#94a3b8;text-decoration:none}
     </style>
 </head>
@@ -194,13 +238,14 @@
                 </span>
                 <span class="wm-pill clr-pill-dark" id="heroPill"><i></i>待扫描</span>
             </div>
+            <div class="clr-hero__label">可清理释放</div>
             <div class="clr-hero__free">
                 <b id="heroFree">0 B</b>
-                <span>可清理释放</span>
+                <em id="heroNote">共 0 项</em>
             </div>
             <div class="clr-hero__meta" id="heroMeta">点击扫描，检查各应用声明的运行时文件</div>
             <div class="clr-hero__actions">
-                <button type="button" class="wm-btn clr-btn-glass" id="btnScan">
+                <button type="button" class="wm-btn clr-btn-solid" id="btnScan">
                     <svg class="wm-ico" aria-hidden="true"><use href="{{ $icons }}#wm-i-refresh"/></svg>
                     <span>立即扫描</span>
                 </button>
@@ -211,11 +256,11 @@
             </div>
         </section>
 
-        <div class="wm-stats clr-stats">
-            <div class="wm-stat"><span>扫描应用</span><b id="statApp">0</b></div>
-            <div class="wm-stat"><span>声明项</span><b id="statItem">0</b></div>
-            <div class="wm-stat"><span>已存在</span><b id="statExist">0</b></div>
-            <div class="wm-stat clr-stat-size"><span>可清理占用</span><b id="statSize">0 B</b></div>
+        <div class="clr-metrics" aria-label="清理统计">
+            <div class="clr-metric"><span>扫描应用</span><b id="statApp">0</b></div>
+            <div class="clr-metric"><span>声明项</span><b id="statItem">0</b></div>
+            <div class="clr-metric"><span>已存在</span><b id="statExist">0</b></div>
+            <div class="clr-metric is-accent"><span>可清理占用</span><b class="is-size" id="statSize">0 B</b></div>
         </div>
 
         <div class="clr-filter">
@@ -342,7 +387,7 @@
 
     function appIcon(group) {
         if (group.app_icon_url) {
-            return '<span class="clr-icon"><img src="' + esc(group.app_icon_url) + '" alt="" data-fb="1"></span>';
+            return '<span class="clr-icon is-img"><img src="' + esc(group.app_icon_url) + '" alt="" data-fb="1"></span>';
         }
         var name = 'grid';
         if (group.app_dir === 'system') { name = 'gear'; }
@@ -401,13 +446,14 @@
         $('statExist').textContent = sum.exist;
         $('statSize').textContent = fmtSize(sum.cleanSize);
         $('heroFree').textContent = fmtSize(sum.cleanSize);
+        $('heroNote').textContent = '共 ' + sum.cleanCount + ' 项';
 
         if (sum.cleanCount === 0) {
             setPill('系统干净', 'ok');
             $('heroMeta').innerHTML = '未发现需要清理的垃圾文件';
         } else {
             setPill(sum.cleanSize > 100 * 1024 * 1024 ? '建议清理' : '存在可清理项', 'warn');
-            $('heroMeta').innerHTML = '共 <b>' + sum.cleanCount + '</b> 项可清理，预计释放 <b>' + fmtSize(sum.cleanSize) + '</b>';
+            $('heroMeta').innerHTML = '共 <b>' + sum.cleanCount + '</b> 项可清理，涉及 ' + sum.exist + ' 个已存在目录';
         }
     }
 
@@ -481,18 +527,18 @@
         var hasDanger = (group.items || []).some(function (i) { return i.exists && !isProtected(i) && i.size > 10 * 1024 * 1024; });
         var hasClean = cleanCount > 0;
         var hasLock = (group.items || []).some(isProtected);
-        var pill = '<span class="wm-pill wm-pill--ok"><i></i>正常</span>';
-        if (hasDanger) { pill = '<span class="wm-pill wm-pill--danger"><i></i>需清理</span>'; }
-        else if (hasClean) { pill = '<span class="wm-pill wm-pill--warn"><i></i>可优化</span>'; }
-        else if (hasLock) { pill = '<span class="wm-pill wm-pill--gray"><i></i>受保护</span>'; }
+        var badge = '<span class="clr-badge is-ok">正常</span>';
+        if (hasDanger) { badge = '<span class="clr-badge is-danger">需清理</span>'; }
+        else if (hasClean) { badge = '<span class="clr-badge is-warn">可优化</span>'; }
+        else if (hasLock) { badge = '<span class="clr-badge is-gray">受保护</span>'; }
 
         var html = '<article class="clr-card' + (state.open[idx] ? ' is-open' : '') + '" data-idx="' + idx + '">';
         html += '<button type="button" class="clr-card__head" data-toggle="1">';
         html += appIcon(group);
         html += '<span class="clr-card__name"><b>' + esc(group.app_name) + '</b>';
-        html += '<span>' + esc(group.app_id || group.app_dir || '-') + ' · 已存在 ' + existCount + ' / ' + (group.items || []).length + ' 项</span></span>';
-        html += pill;
-        html += '<svg class="clr-chev" aria-hidden="true"><use href="' + ICONS + '#wm-i-chev"/></svg>';
+        html += '<span>' + esc(group.app_id || group.app_dir || '-') + '<i>·</i>已存在 ' + existCount + ' / ' + (group.items || []).length + ' 项</span></span>';
+        html += badge;
+        html += '<svg class="clr-chev wm-ico" aria-hidden="true"><use href="' + ICONS + '#wm-i-chev"/></svg>';
         html += '</button>';
         html += '<div class="clr-card__body">';
         html += '<div class="clr-sum">';
@@ -506,20 +552,22 @@
     }
 
     function itemHtml(item) {
-        var tags = '';
+        // 体积与文件数合并为一行灰字，策略单独用小标签，减少彩色块堆叠
+        var bits = [];
         if (item.exists) {
-            tags += '<span class="clr-tag is-ok">存在</span>';
-            if (item.size_human) { tags += '<span class="clr-tag">' + esc(item.size_human) + '</span>'; }
-            if (item.file_count) { tags += '<span class="clr-tag">' + item.file_count + ' 个文件</span>'; }
+            if (item.size_human) { bits.push(esc(item.size_human)); }
+            if (item.file_count) { bits.push(item.file_count + ' 个文件'); }
         } else {
-            tags += '<span class="clr-tag">不存在</span>';
+            bits.push('未生成');
         }
+
+        var tag = '';
         if (isProtected(item)) {
-            tags += '<span class="clr-tag is-lock">受保护</span>';
+            tag = '<span class="clr-tag is-lock">受保护</span>';
         } else if (item.strategy === 'keep_latest') {
-            tags += '<span class="clr-tag is-warn">' + STRATEGY.keep_latest + (item.keep ? ' ' + item.keep + ' 个' : '') + '</span>';
+            tag = '<span class="clr-tag is-warn">' + STRATEGY.keep_latest + (item.keep ? ' ' + item.keep + ' 个' : '') + '</span>';
         } else if (item.strategy === 'ttl') {
-            tags += '<span class="clr-tag is-warn">' + STRATEGY.ttl + (item.ttl_days ? ' ' + item.ttl_days + ' 天' : '') + '</span>';
+            tag = '<span class="clr-tag is-warn">' + STRATEGY.ttl + (item.ttl_days ? ' ' + item.ttl_days + ' 天' : '') + '</span>';
         }
 
         var canSelect = isCleanable(item);
@@ -532,10 +580,10 @@
         html += '<button type="button" class="clr-item__main" data-item="' + esc(item.dir) + '">';
         html += '<span class="clr-item__title">' + esc(item.name || item.dir) + '</span>';
         html += '<span class="clr-item__path">' + esc(item.dir) + '</span>';
-        html += '<span class="clr-item__meta">' + tags + '</span>';
+        html += '<span class="clr-item__meta">' + bits.join('<i>·</i>') + tag + '</span>';
         html += '</button>';
         if (CAN_CLEAN) {
-            html += '<span class="clr-item__more"><svg aria-hidden="true"><use href="' + ICONS + '#wm-i-more"/></svg></span>';
+            html += '<span class="clr-item__more" aria-hidden="true"><svg class="wm-ico"><use href="' + ICONS + '#wm-i-more"/></svg></span>';
         }
         html += '</div>';
         return html;
@@ -587,7 +635,7 @@
             var now = new Date();
             var hh = ('0' + now.getHours()).slice(-2);
             var mm = ('0' + now.getMinutes()).slice(-2);
-            $('heroMeta').innerHTML = $('heroMeta').innerHTML + ' <span style="opacity:.7">· ' + hh + ':' + mm + ' 扫描</span>';
+            $('heroMeta').innerHTML = $('heroMeta').innerHTML + '<span class="clr-hero__time"> · ' + hh + ':' + mm + ' 扫描</span>';
         }).catch(function (error) {
             setPill('扫描失败', 'warn');
             $('heroMeta').textContent = error.message || '扫描失败，请重试';
