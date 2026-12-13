@@ -93,10 +93,12 @@ class CleanerControllerTest extends TestCase
 
     public function test_超管访问首页返回200(): void
     {
+        // 说明：全局中间件 DevViewPathBanner 会把视图提前渲染成普通 Response，
+        // 测试环境下 assertViewIs 无法命中 View 实例，故改为校验渲染结果内容。
         $this->actingAs($this->admin, 'admin')
             ->get('/admin/cmspro/cleaner')
             ->assertStatus(200)
-            ->assertViewIs('cmspro.cleaner::Admin.index');
+            ->assertSee('清理项列表', false);
     }
 
     public function test_无权限用户访问首页被拒绝(): void
@@ -105,6 +107,51 @@ class CleanerControllerTest extends TestCase
             $this->actingAs($this->makeNoPermUser(), 'admin')
                 ->getJson('/admin/cmspro/cleaner')
         );
+    }
+
+    // =========== 移动端页面（WebOS 移动壳） ===========
+
+    public function test_未登录访问移动端页面重定向到登录页(): void
+    {
+        $this->get('/admin/cmspro/cleaner/mobile')
+            ->assertStatus(302);
+    }
+
+    public function test_超管访问移动端页面返回200并声明可清理权限(): void
+    {
+        $response = $this->actingAs($this->admin, 'admin')
+            ->get('/admin/cmspro/cleaner/mobile');
+
+        $response->assertStatus(200);
+        $html = $response->getContent();
+
+        // 移动端骨架：自带导航栏与页面容器，外壳据此隐藏标题栏
+        $this->assertStringContainsString('wm-navbar', $html);
+        $this->assertStringContainsString('wm-page', $html);
+        // 页面复用本应用现有 API
+        $this->assertStringContainsString('/admin/cmspro/cleaner/api', $html);
+        // 超管具备 clean 权限，页面应放开清理入口
+        $this->assertStringContainsString('CAN_CLEAN = true', $html);
+    }
+
+    public function test_无权限用户访问移动端页面被拒绝(): void
+    {
+        $this->assertAccessDenied(
+            $this->actingAs($this->makeNoPermUser(), 'admin')
+                ->getJson('/admin/cmspro/cleaner/mobile')
+        );
+    }
+
+    public function test_manifest声明移动端入口(): void
+    {
+        $manifest = json_decode((string) file_get_contents(
+            base_path('app/Apps/CmsproCleaner/manifest.json')
+        ), true);
+
+        $this->assertIsArray($manifest);
+        $this->assertTrue((bool) ($manifest['mobile']['support'] ?? false), '需声明 mobile.support');
+        $this->assertSame('/admin/cmspro/cleaner/mobile', $manifest['mobile']['entry'] ?? '');
+        $this->assertTrue((bool) ($manifest['mobile']['phone'] ?? false), '手机端需可见');
     }
 
     public function test_超管执行扫描返回分组与汇总(): void

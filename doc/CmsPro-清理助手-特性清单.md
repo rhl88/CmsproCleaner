@@ -1,6 +1,6 @@
 # CmsPro-清理助手-特性清单
 
-> 应用ID：`cmspro.cleaner` | 文档类型：应用信息文档（特性清单） | 应用版本：1.1.0
+> 应用ID：`cmspro.cleaner` | 文档类型：应用信息文档（特性清单） | 应用版本：1.2.0
 
 ## 1. 应用定位
 
@@ -17,6 +17,7 @@
 | 应用清单（manifest.json） | `manifest.json` | 声明 id/name/version/菜单/权限/运行时文件声明 |
 | 服务提供者（ServiceProvider） | `ServiceProvider.php` | 注册路由（`web` + `auth:admin` 中间件）与视图命名空间 |
 | 后台页面路由 | `Routes/web.php`、`Controllers/CleanerController.php::index` | `/admin/cmspro/cleaner`，需 `cmspro.cleaner.manage` 权限 |
+| 移动端适配 | `Routes/web.php`、`CleanerController::mobile`、`Views/Mobile/index.blade.php`、`manifest.json` 的 `mobile` 声明 | `/admin/cmspro/cleaner/mobile`，接入 WebOS 移动桌面（`wm-*` 组件规范） |
 | API 路由 | `Routes/web.php`、`CleanerController` | `/admin/cmspro/cleaner/api/*` |
 | RBAC 权限控制 | `CleanerController::authorizePermission` + 前端权限脚本 | `cmspro.cleaner.manage` / `cmspro.cleaner.clean` |
 | 后台登录认证 | `ServiceProvider.php` 路由中间件 | `auth:admin` Guard |
@@ -67,8 +68,10 @@ CmsproCleaner/
 │       ├── CleanerServiceTest.php   # 服务层逻辑测试
 │       └── CleanerControllerTest.php# Controller 权限/验证/清理测试
 ├── Views/
-│   └── Admin/
-│       └── index.blade.php          # 后台扫描清理界面
+│   ├── Admin/
+│   │   └── index.blade.php          # 后台扫描清理界面
+│   └── Mobile/
+│       └── index.blade.php          # WebOS 移动端界面（wm-* 组件）
 ├── doc/                             # 应用文档（本清单所在目录随附三类文档）
 ├── .exportignore                    # 导出排除配置
 ├── Install.php                      # 安装/卸载/升级（无建表）
@@ -81,5 +84,6 @@ CmsproCleaner/
 
 | 版本 | 变更说明 |
 |------|----------|
+| 1.2.0 | 新增 WebOS 移动端页面 `/admin/cmspro/cleaner/mobile`：按移动端组件规范用 `wm-*` 实现状态卡、指标卡、筛选 chips、折叠卡片、动作菜单、文件预览底部面板、批量与快速清理进度遮罩；manifest 增加 `mobile` 声明；桌面卡片头部新增「可清理占用」；补齐移动端权限与视口守卫测试 |
 | 1.1.0 | 后端权限强制细化（manage/clean 分离）；删除 OS 关键目录黑名单；前端 401 处理、transition 细化、layer.msg 图标、prefers-reduced-motion、SVG 无障碍、快速清理真实功能；补齐 doc 文档、.exportignore、Controller 测试 |
 | 1.0.0 | 初始版本：扫描 runtime_files、策略计算、预览删除、操作留痕 |

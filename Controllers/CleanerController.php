@@ -27,6 +27,23 @@ class CleanerController extends Controller
     }
 
     /**
+     * 清理助手 · 移动端首页
+     *
+     * 页面只渲染 WebOS 移动端外壳（wm-* 组件），扫描 / 预览 / 清理全部复用本应用
+     * 现有 /api/* 接口，权限口径与桌面版一致：页面需 manage，执行清理需 clean。
+     */
+    public function mobile(Request $request)
+    {
+        $this->authorizePermission($request, 'cmspro.cleaner.manage');
+
+        $user = $request->user('admin');
+
+        return view('cmspro.cleaner::Mobile.index', [
+            'canClean' => (bool) ($user && $user->hasPermission('cmspro.cleaner.clean')),
+        ]);
+    }
+
+    /**
      * API：扫描全部应用 runtime_files
      */
     public function apiScan(Request $request)

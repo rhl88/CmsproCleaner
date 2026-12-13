@@ -2,7 +2,7 @@
     "id": "cmspro.cleaner",
     "name": "清理助手",
     "description": "扫描各应用 manifest.json 声明的运行时文件（runtime_files），依据清理策略计算可清理项，预览确认后执行删除，删除记录写入操作日志",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "icon": "fa fa-trash",
     "author": "CmsPro",
     "require": {
@@ -13,6 +13,14 @@
         "ServiceProvider"
     ],
     "install": "Install",
+    "mobile": {
+        "support": true,
+        "entry": "/admin/cmspro/cleaner/mobile",
+        "phone": true,
+        "pad": true,
+        "ui": "wm",
+        "note": "扫描、文件预览、单目录清理、批量清理与快速清理均已适配移动端；页面自带 wm-navbar，外壳不叠加标题栏"
+    },
     "menus": [
         {
             "title": "清理助手",
