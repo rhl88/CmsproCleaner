@@ -11,6 +11,8 @@
     <meta name="format-detection" content="telephone=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>清理助手 · CmsPro</title>
+    {{-- 外壳主题参数优先：CSS 前应用主题色与浅/深色，避免 iframe 首屏闪烁 --}}
+    <script src="{{ asset('apps/cmspro.webos/js/webos-theme-init.js') }}?v={{ $wmAsset }}"></script>
     <link rel="stylesheet" href="{{ asset('apps/cmspro.webos/css/webos-mobile.css') }}?v={{ $wmAsset }}">
     <style>
         html,body{margin:0;padding:0;min-height:100%;background:var(--wm-canvas);-webkit-font-smoothing:antialiased}
@@ -25,19 +27,19 @@
         .clr-hero{
             position:relative;overflow:hidden;border-radius:22px;padding:15px 16px 16px;color:#e8f1fb;
             background:
-                radial-gradient(125% 130% at 100% 0%,rgba(59,130,246,.30),transparent 56%),
+                radial-gradient(125% 130% at 100% 0%,rgba(var(--wm-primary-rgb),.30),transparent 56%),
                 linear-gradient(160deg,#0f2b45 0%,#0b1e33 58%,#081625 100%);
             box-shadow:0 22px 44px -34px rgba(8,22,36,.95),inset 0 1px 0 rgba(255,255,255,.06);
         }
         .clr-hero__glow{position:absolute;right:-64px;top:-74px;width:200px;height:200px;border-radius:50%;
-            background:radial-gradient(circle,rgba(96,165,250,.30),rgba(96,165,250,0) 70%);pointer-events:none}
+            background:radial-gradient(circle,rgba(var(--wm-primary-rgb),.30),rgba(var(--wm-primary-rgb),0) 70%);pointer-events:none}
         .clr-hero__grid{position:absolute;inset:0;opacity:.10;pointer-events:none;
             background-image:linear-gradient(rgba(255,255,255,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.10) 1px,transparent 1px);
             background-size:28px 28px;mask-image:linear-gradient(180deg,rgba(0,0,0,.75),transparent 76%)}
         .clr-hero__top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px}
         .clr-hero__brand{display:inline-flex;align-items:center;gap:7px;font-size:9.5px;letter-spacing:.16em;
             text-transform:uppercase;color:rgba(203,224,246,.5);white-space:nowrap;overflow:hidden}
-        .clr-hero__brand svg{width:14px;height:14px;color:#7cb3f5;flex:none}
+        .clr-hero__brand svg{width:14px;height:14px;color:var(--wm-primary-soft);flex:none}
         .clr-pill-dark{background:rgba(147,197,253,.12);color:#c5defc;border:1px solid rgba(147,197,253,.2);height:22px;font-size:10px}
         .clr-pill-dark.is-warn{background:rgba(251,146,60,.14);color:#fdba74;border-color:rgba(251,146,60,.22)}
         .clr-pill-dark.is-ok{background:rgba(52,211,153,.12);color:#6ee7b7;border-color:rgba(52,211,153,.22)}
@@ -213,6 +215,27 @@
         .clr-skeleton{height:60px;margin-top:10px;border-radius:16px}
         .clr-foot{margin:18px 0 0;text-align:center;font-size:10px;line-height:1.7;color:#b6c2d1}
         .clr-foot a{color:#94a3b8;text-decoration:none}
+
+        /* 深色：跟随 WebOS 外壳（webos-theme-init.js 写入 data-wm-scheme） */
+        html[data-wm-scheme="dark"],html[data-wm-scheme="dark"] body{background:var(--wm-canvas);color:var(--wm-ink)}
+        html[data-wm-scheme="dark"] .clr-metrics,
+        html[data-wm-scheme="dark"] .clr-filter .wm-chip,
+        html[data-wm-scheme="dark"] .clr-cb,
+        html[data-wm-scheme="dark"] .clr-card,
+        html[data-wm-scheme="dark"] .clr-pv__sum,
+        html[data-wm-scheme="dark"] .clr-pv__all,
+        html[data-wm-scheme="dark"] .clr-file,
+        html[data-wm-scheme="dark"] .clr-prog__card{background:var(--wm-paper);border-color:var(--wm-line);color:var(--wm-ink)}
+        html[data-wm-scheme="dark"] .clr-card__head:active,
+        html[data-wm-scheme="dark"] .clr-cb:disabled,
+        html[data-wm-scheme="dark"] .clr-prog__bar,
+        html[data-wm-scheme="dark"] .clr-prog__log{background:var(--wm-line-2)}
+        html[data-wm-scheme="dark"] .clr-tag{background:var(--wm-line-2);color:var(--wm-ink-3)}
+        html[data-wm-scheme="dark"] .clr-tag.is-warn,
+        html[data-wm-scheme="dark"] .clr-badge.is-warn{background:#2a2116;color:#fbbf24}
+        html[data-wm-scheme="dark"] .clr-card.is-open{border-color:var(--wm-line);box-shadow:0 14px 30px -26px rgba(0,0,0,.9)}
+        html[data-wm-scheme="dark"] .clr-foot{color:var(--wm-muted)}
+        html[data-wm-scheme="dark"] .clr-foot a{color:var(--wm-ink-3)}
     </style>
 </head>
 <body>
